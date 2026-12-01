@@ -4,7 +4,8 @@
   "description": "FOKUS SOLO — Bezserwerowy System Zarządzania Zadaniami, Czasem i Historią Zmian (Single-Player Local-First Soft Bento)",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "build:css": "node scripts/build-css.mjs"
   },
   "keywords": [
     "productivity",

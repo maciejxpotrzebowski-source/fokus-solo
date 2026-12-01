@@ -420,3 +420,154 @@ describe('Wykonane kroki milowe: ustawienie wyświetlania', () => {
     }
   });
 });
+
+describe('Audyt UX: praca bez internetu i ikony', () => {
+  test('Fokus.html nie pobiera niczego z internetu (style i czcionki wbudowane)', () => {
+    const withoutComments = html.replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.ok(!/https?:\/\//.test(withoutComments), 'W pliku nie może być adresów zewnętrznych');
+    assert.ok(!/fetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(html), 'Aplikacja nie może wysyłać zapytań sieciowych');
+    assert.ok(html.includes('<style id="fokus-tailwind">') && html.includes('/* FOKUS-TAILWIND:END */'));
+    assert.ok(html.length > 0 && html.indexOf('.grid{') !== -1 || html.indexOf('.grid{display:grid}') !== -1, 'Style Tailwind muszą być wbudowane');
+  });
+
+  test('Interfejs używa ikon SVG zamiast kolorowych emoji (żaba zostaje)', () => {
+    const script = html.slice(html.indexOf('<body'));
+    const colorEmoji = script.match(/[\u{1F300}-\u{1FAFF}]|[☀-⛿]️?|[⏩-⏺]/gu) || [];
+    const allowed = new Set(['🐸']);
+    const offending = colorEmoji.filter(e => !allowed.has(e));
+    assert.deepEqual(offending, [], 'Pozostałe emoji: ' + offending.join(' '));
+    const f = loadFokus();
+    assert.match(f.icon('calendar'), /^<svg class="fk-icon/);
+    assert.ok(Object.keys(f.ICON_PATHS).length >= 30);
+  });
+});
+
+describe('Audyt UX: przerwy, przypomnienia, raporty', () => {
+  const f = loadFokus({ today: '2026-12-02' });
+
+  test('Propozycja przerwy jest proporcjonalna do czasu pracy', () => {
+    assert.equal(f.suggestBreakMinutes(10), 0);
+    assert.equal(f.suggestBreakMinutes(25), 5);
+    assert.equal(f.suggestBreakMinutes(45), 10);
+    assert.equal(f.suggestBreakMinutes(90), 15);
+  });
+
+  test('Przypomnienia „Czekam na”: dziś i zaległe są „do zrobienia”', () => {
+    const tasks = [
+      { id: 'a', status: 'WAITING_FOR', waitingFor: { followUpDate: '2026-12-01' } },
+      { id: 'b', status: 'WAITING_FOR', waitingFor: { followUpDate: '2026-12-02' } },
+      { id: 'c', status: 'WAITING_FOR', waitingFor: { followUpDate: '2026-12-09' } },
+      { id: 'd', status: 'TODO', waitingFor: { followUpDate: '2026-12-01' } }
+    ];
+    assert.deepEqual([...f.getDueFollowUps(tasks).map(t => t.id)], ['a', 'b']);
+    assert.equal(f.getFollowUpInfo(tasks[0]).overdue, true);
+    assert.equal(f.getFollowUpInfo(tasks[1]).isToday, true);
+    assert.equal(f.getFollowUpInfo(tasks[3]), null);
+  });
+
+  test('Trafność estymacji: szacowany vs. faktyczny czas', () => {
+    const tasks = [{ id: 'a', title: 'A', estimatedMinutes: 60 }, { id: 'b', title: 'B', estimatedMinutes: 30 }, { id: 'c', title: 'C', estimatedMinutes: 30 }];
+    const logs = [{ taskId: 'a', totalMinutes: 90 }, { taskId: 'b', totalMinutes: 30 }];
+    const r = f.computeEstimateAccuracy(tasks, logs);
+    assert.equal(r.count, 2);
+    assert.equal(r.totalEst, 90);
+    assert.equal(r.totalActual, 120);
+    assert.equal(r.deviationPct, 33);
+    assert.equal(r.worst[0].task.id, 'a');
+    assert.equal(f.computeEstimateAccuracy([], []).count, 0);
+  });
+
+  test('Plan dnia proponuje najpierw ASAP, potem pilne i ważne, potem bliskie terminy', () => {
+    const db = {
+      tasks: [
+        { id: 'late', status: 'TODO', urgencyTag: 'NOT_URGENT', importance: 'NOT_IMPORTANT', dueDate: '2026-12-03' },
+        { id: 'q1', status: 'TODO', urgencyTag: 'URGENT', importance: 'IMPORTANT' },
+        { id: 'asap', status: 'TODO', urgencyTag: 'NOT_URGENT', importance: 'NOT_IMPORTANT', isAsap: true },
+        { id: 'mine', status: 'TODO', inMyDay: true, urgencyTag: 'URGENT', importance: 'IMPORTANT' },
+        { id: 'wait', status: 'WAITING_FOR', urgencyTag: 'URGENT', importance: 'IMPORTANT' }
+      ], people: [], categories: [], timeLogs: [], calendarEvents: []
+    };
+    const g = loadFokus({ today: '2026-12-02', db });
+    assert.deepEqual([...g.getDayPlanSuggestions(5).map(t => t.id)], ['asap', 'q1', 'late']);
+  });
+
+  test('W kodzie nie ma już systemowych okienek confirm()/prompt()', () => {
+    const script = html.slice(html.indexOf('<script>'));
+    assert.ok(!/[^.\w]confirm\(/.test(script), 'confirm() nadal w użyciu');
+    assert.ok(!/[^.\w]prompt\(/.test(script), 'prompt() nadal w użyciu');
+    assert.ok(html.includes('id="fokusConfirmModal"'));
+  });
+});
+
+describe('Kalendarz: import pliku .ics', () => {
+  const f = loadFokus({ today: '2026-12-02' });
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'UID:u1', 'SUMMARY:Status z dostawcą', 'DTSTART;TZID=Central European Standard Time:20261203T091700', 'DTEND;TZID=Central European Standard Time:20261203T100000', 'LOCATION:Sala 204', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:u2', 'SUMMARY:Daily', 'DTSTART:20261130T083000', 'DURATION:PT15M', 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:u3', 'SUMMARY:Urlop', 'DTSTART;VALUE=DATE:20261221', 'DTEND;VALUE=DATE:20261224', 'X-MICROSOFT-CDO-BUSYSTATUS:OOF', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:u4', 'SUMMARY:Urodziny', 'DTSTART;VALUE=DATE:20261210', 'DTEND;VALUE=DATE:20261211', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:u5', 'SUMMARY:Stare', 'DTSTART:20260901T100000', 'DTEND:20260901T110000', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:u2', 'RECURRENCE-ID:20261202T083000', 'SUMMARY:Daily (przesunięte)', 'DTSTART:20261202T090000', 'DTEND:20261202T091500', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:u6', 'SUMMARY:Długi temat z \\, przecinkiem', 'DTSTART:20261204T130000', 'DTEND:20261204T', 'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  test('Spotkania, cykliczne Pn–Pt i urlop „poza biurem” są importowane, reszta pominięta', () => {
+    const { events, skipped } = f.parseIcsEvents(ics, '2026-12-02');
+    const byUid = Object.fromEntries([...events].map(e => [e.icsUid, e]));
+    assert.equal(byUid.u1.startTime, '09:15');
+    assert.equal(byUid.u1.endTime, '10:00');
+    assert.equal(byUid.u1.durationMinutes, 45);
+    assert.equal(byUid.u1.notes, 'Sala 204');
+    assert.equal(byUid.u2.recurrence, 'DAILY_WORKDAYS');
+    assert.equal(byUid.u2.durationMinutes, 15);
+    assert.equal(byUid.u3.type, 'VACATION');
+    assert.equal(byUid.u3.endDateISO, '2026-12-23');
+    assert.ok(!byUid.u4, 'Całodniowe bez „poza biurem” nie zabierają dnia');
+    assert.ok(!byUid.u5, 'Stare pojedyncze spotkania są pomijane');
+    assert.equal(skipped.allDay, 1);
+    assert.equal(skipped.past, 1);
+    assert.equal(skipped.exceptions, 1);
+  });
+
+  test('Daty UTC (Z) są przeliczane na czas lokalny', () => {
+    const r = f.parseIcsDateTime('20261203T080000Z');
+    const local = new Date(Date.UTC(2026, 11, 3, 8, 0, 0));
+    assert.equal(r.time, `${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}`);
+  });
+
+  test('Kalendarz pokazuje tydzień jako siatkę Pn–Pt i ma przycisk importu', () => {
+    assert.ok(html.includes('id="calendarWeekGrid"'));
+    assert.ok(html.includes('lg:grid-cols-5'));
+    assert.ok(html.includes('id="icsImportInput"'));
+  });
+});
+
+describe('Widoki zadań: domyślnie „Aktywne”, przycisk „Ustaw jako domyślny”', () => {
+  test('Jedyny widok wbudowany to „Aktywne” (bez „Wszystkie”)', () => {
+    const f = loadFokus();
+    assert.deepEqual([...f.BUILTIN_TASK_VIEWS.map(v => v.name)], ['Aktywne']);
+    assert.deepEqual([...f.BUILTIN_TASK_VIEWS[0].filters.status], ['TODO', 'IN_PROGRESS', 'WAITING_FOR']);
+    assert.ok(!html.includes("name: 'Wszystkie'"));
+  });
+
+  test('Domyślny widok: „Aktywne”, chyba że użytkownik wybrał inny; usunięty widok wraca do „Aktywne”', () => {
+    const { normalizeDatabase } = loadFokus();
+    assert.equal(normalizeDatabase({ tasks: [] }).defaultTaskViewId, 'builtin_active');
+    const custom = { id: 'view_x', name: 'ASAP dla szefa', filters: { urgency: ['ASAP'] }, sortBy: 'dueDate', sortDir: 'asc' };
+    const withCustom = loadFokus({ db: { tasks: [], savedTaskViews: [custom], defaultTaskViewId: 'view_x' } });
+    assert.equal(withCustom.getDefaultTaskView().name, 'ASAP dla szefa');
+    const missing = loadFokus({ db: { tasks: [], savedTaskViews: [], defaultTaskViewId: 'view_gone' } });
+    assert.equal(missing.getDefaultTaskView().id, 'builtin_active');
+  });
+
+  test('Macierz używa dokładnie tych samych filtrów co lista, a start aplikacji ustawia widok domyślny', () => {
+    const start = html.indexOf('function renderMatrixBento(');
+    const body = html.slice(start, html.indexOf('const q1 = []', start));
+    assert.ok(body.includes('filterAllTasks(db.tasks, allTasksState)'));
+    assert.ok(!body.includes('statusFilterOn'), 'Macierz nie może mieć osobnej reguły „tylko aktywne”');
+    assert.ok(html.includes('id="setDefaultTaskViewBtn"'));
+    assert.ok(html.includes('applyDefaultTaskView(); // lista i macierz startują z widoku domyślnego'));
+  });
+});

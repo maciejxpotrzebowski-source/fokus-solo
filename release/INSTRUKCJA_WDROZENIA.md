@@ -7,6 +7,15 @@
 
 ---
 
+## 0a. Aktualizacja (grudzień 2026): plan dnia, przerwy, import kalendarza
+
+* **Plan dnia:** rano, przy pierwszym otwarciu w dniu roboczym, okno z wczorajszymi zadaniami (zostają / do puli), spotkaniami i budżetem dnia, propozycjami zadań, wyborem żaby i zaległymi przypomnieniami. Ręcznie: przycisk „Plan dnia” w kolejce na dziś.
+* **Przerwy:** po zapisaniu sesji stoper proponuje przerwę (5–15 min) z licznikiem — zawsze można ją pominąć.
+* **Import spotkań z Outlooka:** w Outlooku *Plik → Zapisz kalendarz* (plik `.ics`), potem w Fokusie *Kalendarz → Importuj .ics*. Plik jest czytany lokalnie. Ponowny import aktualizuje te same spotkania.
+* **Czekam na:** data przypomnienia jest widoczna przy zadaniu i liczona na zakładce.
+* **Praca offline:** aplikacja nie pobiera już niczego z internetu (style i czcionki są wbudowane / systemowe).
+* **Wygląd:** jeden zestaw ikon, w Ustawieniach zostaje tryb jasny/ciemny i kolor logo (kolorowe motywy strony usunięto).
+
 ## 0. Aktualizacja (grudzień 2026): nowa skala pilności i ważności
 
 * **Pilność:** `Pilne` / `Niepilne` + osobny przycisk **ASAP** dla zadań nagłych (można go włączyć i wyłączyć w każdym zadaniu; zmiana trafia do Dupochronu i do Raportów).

@@ -36,6 +36,8 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność w
 ### 1.5. Stoper Pomodoro z Trybem „Overtime” (Ochrona Stanu Flow)
 * **Zasada:** W pracy analitycznej (Excel, SQL, ERP) przerwanie pracy w momencie wybicia `00:00` niszczy stan głębokiego skupienia i generuje błędy.
 * **Wymóg w kodzie:** Po zejściu licznika do `00:00` aplikacja wydaje pojedynczy, nienatarczywy sygnał dźwiękowy (`Web Audio API`), przełącza flagę `isOvertime = true` i liczy czas w górę (`+00:01`, `+00:02`...) w kolorze zielonym (`emerald-500`), dopóki użytkownik sam nie kliknie `Zakończ i zapisz`. Do bazy zapisywany jest łączny czas (`plannedMinutes + overtimeMinutes`).
+* **Przerwy (Flowtime):** po zapisaniu sesji aplikacja **proponuje** przerwę proporcjonalną do czasu pracy (`suggestBreakMinutes`: <15 min → brak, ≤30 → 5 min, ≤60 → 10 min, więcej → 15 min) z licznikiem w głównym oknie i w PiP. Przerwę zawsze można pominąć; start stopera ją kończy.
+* **Plan dnia (Ivy Lee, rano):** przy pierwszym otwarciu aplikacji w dniu roboczym (`db.lastDayPlanDate`) okno „Plan dnia”: które zadania z Mój Dzień zostają, propozycje (ASAP → pilne i ważne → bliskie terminy), spotkania i budżet ALPEN, wybór żaby, zaległe przypomnienia z „Czekam na”. Limit 6 obowiązuje także tu. W weekendy i święta tylko ręcznie (przycisk „Plan dnia” w kolejce).
 
 ### 1.6. Niemodyfikowalny „Dupochron” (Append-Only Audit Log)
 * **Zasada:** Historia zmian zadania (`auditLog[]`) stanowi dowód organizacyjny pokazujący, dlaczego i na czyją prośbę przesunięto termin realizacji.
@@ -47,7 +49,7 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność w
 
 ## 2. Strażnicy Design Systemu „Soft Bento (Apple UI)”
 
-Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funkcja lub modal dodawany w Antigravity musi przestrzegać 5 reguł wizualnych:
+Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funkcja lub modal dodawany w Antigravity musi przestrzegać 8 reguł wizualnych:
 
 1. **Zero Pasków Bocznych (No Sidebars):** Nawigacja odbywa się wyłącznie za pomocą wyśrodkowanego przełącznika pigułkowego (`Segmented Control`) w górnym pasku — 6 zakładek: `Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Czekam na`, `Raporty`. Narzędzia rzadziej używane (`Słowniki`, `Instrukcja`, ustawienia) są w menu pod ikoną ⚙️. Nie dodajemy lewego menu ani wysuwanych szuflad bocznych (Drawerów).
 2. **Geometria Kart Bento:** Wszystkie główne kontenery używają klasy `.bento-card` (`border-radius: 24px`, `padding: 28px`, brak grubych ramek, miękki rozproszony cień). Odstęp między kartami w siatce wynosi zawsze `gap-6` (`24px`).
@@ -59,7 +61,10 @@ Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funk
    * `URGENT` (Pilne) $\rightarrow$ `bg-amber-400`,
    * `NOT_URGENT` (Niepilne) $\rightarrow$ `bg-zinc-300 dark:bg-zinc-600`.
    Odliczanie do terminu to kolor **tekstu** daty (szary / `amber-500` / `rose-500`), nigdy tło wiersza ani baner.
-5. **Typografia:** Interfejs używa fontu bezszeryfowego (`Inter` / `SF Pro`), natomiast wszystkie liczby, daty, zegary, procenty i statystyki w raportach używają fontu stałoszerokościowego (`font-mono` — `JetBrains Mono` / `SF Mono`), co gwarantuje idealne wyrównanie kolumn liczbowych.
+5. **Typografia:** Interfejs używa **czcionek systemowych** (`-apple-system` / `SF Pro`, `Segoe UI` na Windows), a liczby, daty, zegary, procenty i statystyki — systemowej czcionki stałoszerokościowej (`font-mono`: `SF Mono` / `Consolas`). Żadnych czcionek z internetu.
+6. **Ikony:** wyłącznie jeden zestaw liniowych ikon SVG (`icon(name)` w szablonach, `<span data-icon="name">` w statycznym HTML; definicje w `ICON_PATHS`). Nie używamy kolorowych emoji w interfejsie — jedyny wyjątek to 🐸 przy „Żabie”.
+7. **Bez połączeń z internetem:** style Tailwind są skompilowane i wbudowane w `release/Fokus.html` (`<style id="fokus-tailwind">`). Po dodaniu nowych klas uruchom `npm run build:css`. Nie dodajemy skryptów, czcionek ani obrazów z CDN.
+8. **Okna dialogowe:** potwierdzenia i pytania tylko przez własne okno `fokusConfirm()` / `fokusPrompt()` (w PiP: `pipAsk()`), nigdy `confirm()` / `prompt()` / `alert()` przeglądarki.
 
 ---
 
@@ -102,7 +107,7 @@ Zgodnie z założeniem: **na ten moment aplikacja jest w $100\%$ narzędziem jed
 
 ## 5. Zautomatyzowany Pakiet Testów Jednostkowych i Integralności (`npm test`)
 
-Projekt posiada kompletny pakiet 110 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
+Projekt posiada kompletny pakiet 123 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
 1. **Macierz Eisenhowera i odliczanie terminu:** kwadrant tylko z atrybutów (Pilne/Niepilne + ASAP, Ważne/Nieważne), mapowanie starych wartości bez zmiany kwadrantu, odliczanie w dniach roboczych (piątek → poniedziałek = 1 dzień rob., urlopy i święta pominięte, „po terminie N dni rob.”).
 2. **Limit Ivy Lee:** gwarancja, że na liście `Mój Dzień` nigdy nie znajdzie się więcej niż 6 aktywnych zadań (zarówno przy dodawaniu z macierzy, z modala, jak i przy odblokowywaniu).
 3. **Metoda ALPEN & Kalendarz Zasobów:** progi kolorystyczne sumy estymacji ($\le 240\text{ min}$ neutralny, $241-300\text{ min}$ bursztynowy, $> 300\text{ min}$ czerwony alarm) oraz pomniejszanie dostępnego skupienia przez spotkania i urlopy.
@@ -129,6 +134,8 @@ Przed zatwierdzeniem jakiejkolwiek zmiany w kodzie upewnij się, że:
 - [ ] Nowe zadanie (formularz główny i PiP) powstaje wyłącznie przez `createTask()`; brak wybranej osoby / kategorii = puste pole, „Dodaj do Mój Dzień” domyślnie odznaczone.
 - [ ] Okienko PiP ma te same możliwości co formularz główny (wyszukiwanie osób po aliasach, dodawanie osoby, ASAP, cykliczność) i nie używa `confirm()`.
 - [ ] Godziny i czas trwania spotkań są pełnymi kwadransami (krok 15 min).
+- [ ] Po dodaniu klas Tailwind uruchomiłeś `npm run build:css`; plik nie zawiera adresów `http(s)://` (test to sprawdza).
+- [ ] Nowe elementy używają ikon z `ICON_PATHS` (bez emoji) i okna `fokusConfirm()` zamiast `confirm()`.
 - [ ] Spotkania w Kalendarzu prawidłowo pomniejszają dostępny budżet skupienia ALPEN (5h) na kafelku 02.
 - [ ] Stoper Pomodoro po dojściu do `00:00` nie zatrzymuje się, lecz przechodzi w tryb `OVERTIME (+00:01...)`.
 - [ ] Wszelkie operacje na datach używają lokalnych komponentów kalendarzowych (`getTodayISO()`, `addDaysISO()`, `formatLocalYMD()`), aby uniknąć przesunięć stref czasowych UTC.
@@ -153,4 +160,8 @@ Dawne pliki `docs/SPECYFIKACJA_TECHNICZNA.md`, `docs/TESTS.md`, `Fokus_naprawa_p
 * **Wykonane kroki milowe:** ustawienie w Ustawieniach (`completedStepsMode`: domyślnie „Zwiń na dole”, „Przenieś na koniec”, „Bez zmian”), wspólne dla Kafelka 01 i PiP. Kolejność kroków w danych nigdy się nie zmienia (tylko wyświetlanie), więc odznaczony krok wraca na swoje miejsce; odhaczony krok zostaje ~1,5 s na miejscu; pierwszy niewykonany krok jest wyróżniony jako „następny krok”.
 * **Usuwanie zadań:** zadanie bez historii (tylko wpis o utworzeniu, brak sesji) można usunąć; zadanie z historią lub sesjami można wyłącznie porzucić (`DROPPED` z powodem).
 * **Przełączanie stopera:** gdy trwa sesja innego zadania, użytkownik wybiera: zapisz czas i przełącz / odrzuć czas i przełącz / zostań. Czas zawsze trafia do zadania, dla którego był mierzony.
-* **Dodatkowe motywy kolorystyczne** (ustawienia) są opcjonalne; domyślny jest motyw neutralny zgodny z paletą z §2.3.
+* **Wygląd:** tylko tryb jasny / ciemny i kolor logo. Kolorowe motywy całej strony usunięto (audyt UX 2026-12-01).
+* **Lista i macierz (audyt UX):** w wierszu listy przełączniki ASAP i ★ Mój Dzień obok siebie, pozostałe akcje w menu •••; macierz używa dokładnie tych samych filtrów i zapisanych widoków co lista. Jedyny widok wbudowany to „Aktywne” (do zrobienia, w toku, czekam na); przycisk „Ustaw jako domyślny” zapisuje `db.defaultTaskViewId` (w pliku bazy), a lista i macierz startują z tego widoku po wejściu do aplikacji (domyślnie „Aktywne”).
+* **Czekam na:** data przypomnienia (`waitingFor.followUpDate`) widoczna przy zadaniu, czerwona gdy minęła; licznik zaległych przypomnień na zakładce i w Planie dnia; datę można ustawić w oknie „Czekam na kogoś…”.
+* **Raporty (audyt UX):** bez wierszy z zerowym czasem, „—” zamiast 100% przy braku danych, zwijane sekcje (rejestr zmian, ranking zadań, dziennik sesji), sekcja „Trafność estymacji” (`computeEstimateAccuracy`).
+* **Kalendarz (audyt UX):** tydzień jako siatka Pn–Pt na jednym ekranie (bilans i święta obok); import pliku `.ics` z Outlooka (lokalnie): spotkania z godzinami (zaokrąglone do kwadransa), serie Pn–Pt / co tydzień / codziennie / co miesiąc, całodniowe tylko jako urlop, gdy status „poza biurem” (OOF); pojedyncze spotkania starsze niż 2 tygodnie i wyjątki w seriach są pomijane; ponowny import aktualizuje spotkania po `icsUid`.

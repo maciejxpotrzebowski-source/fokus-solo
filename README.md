@@ -1,6 +1,6 @@
 # FOKUS SOLO (Soft Bento Edition) — Wersja 4.2
 
-[![Testy Jednostkowe](https://img.shields.io/badge/Testy-110%2F110%20Pass-emerald)](./tests/)
+[![Testy Jednostkowe](https://img.shields.io/badge/Testy-123%2F123%20Pass-emerald)](./tests/)
 [![Wersja](https://img.shields.io/badge/Wersja-4.2--bento--solo-blue)](./release/INSTRUKCJA_WDROZENIA.md)
 [![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./AGENTS.md)
 
@@ -25,6 +25,8 @@ Fokus/
 │   ├── fokus-fixes.test.mjs        # Testy regresyjne (Dupochron, okresy raportów, Pomodoro, usuwanie)
 │   └── load-fokus.mjs              # Wczytuje prawdziwe funkcje z release/Fokus.html do testów
 │
+├── scripts/build-css.mjs           # Kompilacja stylów Tailwind wbudowanych w Fokus.html (npm run build:css)
+├── tailwind.config.cjs             # Konfiguracja kompilacji stylów
 ├── AGENTS.md                       # 📜 KONSTYTUCJA PROJEKTU dla asystentów AI w Antigravity
 ├── package.json                    # Konfiguracja środowiska testowego Node.js
 └── .gitignore                      # Ochrona przed commitowaniem danych użytkownika (fokus-db.json)
@@ -35,7 +37,7 @@ Fokus/
 ## ⚡ Szybki Start (Uruchomienie Produkcyjne)
 
 1. Przejdź do folderu **[`release/`](./release/)**.
-2. Kliknij dwukrotnie w plik **[`release/Fokus.html`](./release/Fokus.html)** (otworzy się w przeglądarce Google Chrome lub Edge).
+2. Kliknij dwukrotnie w plik **[`release/Fokus.html`](./release/Fokus.html)** (otworzy się w przeglądarce Google Chrome lub Edge). Aplikacja działa w pełni offline — nie łączy się z internetem.
 3. Dodaj zakładkę do paska (`Ctrl + D` na Windowsie / `Cmd + D` na Macu).
 4. *(Opcjonalnie)* Kliknij w prawym górnym rogu przycisk **OneDrive**, aby podpiąć automatyczny zapis do pliku `fokus-db.json` w chmurze firmowej.
 
@@ -63,4 +65,4 @@ W terminalu w głównym folderze projektu wpisz:
 npm test
 ```
 
-Wynik: **110/110 testów zielonych (100% pass)**.
+Wynik: **123/123 testów zielonych (100% pass)**.

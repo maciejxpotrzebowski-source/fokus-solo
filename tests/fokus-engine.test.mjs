@@ -638,7 +638,7 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(!content.includes('System Skupienia'), 'Logo nie powinno zawierać tekstu System Skupienia');
     });
 
-    test('Menu zębatki, przełącznik motywu w nagłówku, modal ustawień motywu całej strony oraz kropka bazy', () => {
+    test('Menu zębatki, przełącznik jasny/ciemny, kolor logo i kropka bazy (bez kolorowych motywów strony)', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
       assert.ok(content.includes('id="headerGearBtn"'), 'Brak przycisku zębatki w nagłówku');
       assert.ok(content.includes('id="settingsMenuDropdown"'), 'Brak rozwijanego menu zębatki');
@@ -647,9 +647,8 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(content.includes('id="themeIcon"'), 'Brak ikonki słońca/księżyca w przycisku motywu');
       assert.ok(content.includes('setLogoAccentColor'), 'Brak funkcji zmiany koloru akcentu logo');
       assert.ok(content.includes('setAppTheme'), 'Brak funkcji zmiany motywu strony');
-      assert.ok(content.includes('setPageThemeColor'), 'Brak funkcji zmiany motywu kolorystycznego całej strony');
-      assert.ok(content.includes('applyAppPalette'), 'Brak funkcji applyAppPalette');
-      assert.ok(content.includes('THEME_PALETTES'), 'Brak słownika THEME_PALETTES');
+      assert.ok(!content.includes('setPageThemeColor') && !content.includes('THEME_PALETTES'), 'Kolorowe motywy całej strony zostały usunięte (decyzja z audytu UX)');
+      assert.ok(content.includes('function applyAppPalette'), 'Brak neutralnej palety applyAppPalette');
       assert.ok(content.includes('id="dbFileDot"'), 'Brak kropki statusu bazy');
       assert.ok(content.includes('id="dbFileTooltip"'), 'Brak dymka tooltip dla statusu bazy');
     });
@@ -753,7 +752,7 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
     test('Usprawniony wyrazisty dźwięk zakończenia Pomodoro (3-nutowy Apple Bell Chime oraz test w ustawieniach)', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
       assert.ok(content.includes('587.33') && content.includes('880.00') && content.includes('1174.66'), 'Brak akordu 3-nutowego Apple Bell w playGentleChime');
-      assert.ok(content.includes('🔔 Odtwórz') && content.includes('playGentleChime()'), 'Brak przycisku odsłuchu dźwięku w ustawieniach');
+      assert.ok(content.includes('Odtwórz') && content.includes('playGentleChime()'), 'Brak przycisku odsłuchu dźwięku w ustawieniach');
     });
 
     test('Regulacja głośności powiadomienia dźwiękowego suwakiem 0 - 100% w Ustawieniach', () => {
@@ -856,7 +855,7 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(content.includes('Zegar płynie dla:'), 'Brak banera aktywnej sesji w oknie PiP');
 
       // Obsługa motywu jasnego i ciemnego w oknie PiP (Apple Soft Bento)
-      assert.ok(content.includes("darkMode: 'class'"), 'Brak konfiguracji darkMode: class dla okna PiP');
+      assert.ok(content.includes('<style id="fokus-tailwind">') && content.includes('.dark '), 'Brak wbudowanych stylów z trybem ciemnym (klasa .dark) — kopiowanych też do okna PiP');
       assert.ok(content.includes("doc.documentElement.classList.toggle('dark', isDark)"), 'Brak przełączania klasy dark na documentElement w PiP');
       assert.ok(content.includes("html:not(.dark), html:not(.dark) body"), 'Brak reguł CSS dla trybu jasnego w PiP');
     });
@@ -864,7 +863,7 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
     test('Wszystkie bloki <script> w Fokus.html kompilują się bez żadnych błędów składni (SyntaxError check)', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
       const scriptMatches = [...content.matchAll(/<script[\s\S]*?>([\s\S]*?)<\/script>/gi)];
-      assert.ok(scriptMatches.length >= 2, 'Oczekiwano co najmniej 2 bloków skryptu');
+      assert.ok(scriptMatches.length >= 1, 'Oczekiwano co najmniej 1 bloku skryptu');
       scriptMatches.forEach((m, idx) => {
         assert.doesNotThrow(() => {
           new Function(m[1]);
