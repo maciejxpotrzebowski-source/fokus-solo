@@ -103,9 +103,10 @@ Po połączeniu folderu struktura plików wygląda następująco:
 | **`N`** | Dodaj nowe zadanie (otwiera modal z 5 pytaniami) |
 | **`1`** | Przełącz na widok **Mój Dzień** |
 | **`2`** | Przełącz na widok **Eisenhower** |
-| **`3`** | Przełącz na widok **Kalendarz & Zasoby Czasu** |
-| **`4`** | Przełącz na widok **Czekam na odpowiedź** |
-| **`5`** | Przełącz na widok **Raporty i Eksport CSV** |
-| **`6`** | Przełącz na widok **Słowniki (Osoby, Kategorie, SOP)** |
-| **`7`** | Przełącz na widok **Instrukcja i Baza Wiedzy** |
+| **`3`** | Przełącz na widok **Wszystkie zadania** |
+| **`4`** | Przełącz na widok **Kalendarz & Zasoby Czasu** |
+| **`5`** | Przełącz na widok **Czekam na odpowiedź** |
+| **`6`** | Przełącz na widok **Raporty i Eksport CSV** |
+| **`7`** | Przełącz na widok **Słowniki (Osoby, Kategorie, SOP)** |
+| **`8`** | Przełącz na widok **Instrukcja i Baza Wiedzy** |
 | **`Esc`** | Zamknij aktywne okno modala |

@@ -1,8 +1,8 @@
 # FOKUS SOLO (Soft Bento Edition) — Wersja 4.2
 
-[![Testy Jednostkowe](https://img.shields.io/badge/Testy-32%2F32%20Pass-emerald)](./docs/TESTS.md)
+[![Testy Jednostkowe](https://img.shields.io/badge/Testy-77%2F77%20Pass-emerald)](./tests/)
 [![Wersja](https://img.shields.io/badge/Wersja-4.2--bento--solo-blue)](./release/INSTRUKCJA_WDROZENIA.md)
-[![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./docs/SPECYFIKACJA_TECHNICZNA.md)
+[![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./AGENTS.md)
 
 Minimalistyczny, analityczny system zarządzania zadaniami, czasem skupienia, historią zmian priorytetów („Dupochron”) oraz zasobami kalendarza w stylistyce Apple Soft Bento.
 
@@ -18,13 +18,11 @@ Fokus/
 │   ├── Fokus.html                  # Gotowa aplikacja produkcyjna (pojedynczy plik HTML)
 │   └── INSTRUKCJA_WDROZENIA.md     # Pełny opis zmian (Changelog v4.2) oraz instrukcja wdrożenia
 │
-├── docs/                           # 📚 DOKUMENTACJA TECHNICZNA I TESTOWA
-│   ├── SPECYFIKACJA_TECHNICZNA.md  # Pełna specyfikacja modelu danych, widoków i algorytmów
-│   └── TESTS.md                    # Dokumentacja 32 testów jednostkowych i integracyjnych
-│
 ├── tests/                          # 🧪 ZAUTOMATYZOWANY PAKIET TESTÓW (npm test)
 │   ├── fokus-engine.test.mjs       # Testy reguły MAX, dni roboczych, ALPEN, Pomodoro i Ivy Lee
-│   └── fokus-migration.test.mjs    # Testy wstecznej kompatybilności i bezpiecznych migracji
+│   ├── fokus-migration.test.mjs    # Testy wstecznej kompatybilności i bezpiecznych migracji
+│   ├── fokus-fixes.test.mjs        # Testy regresyjne (Dupochron, okresy raportów, Pomodoro, usuwanie)
+│   └── load-fokus.mjs              # Wczytuje prawdziwe funkcje z release/Fokus.html do testów
 │
 ├── AGENTS.md                       # 📜 KONSTYTUCJA PROJEKTU dla asystentów AI w Antigravity
 ├── package.json                    # Konfiguracja środowiska testowego Node.js
@@ -64,5 +62,4 @@ W terminalu w głównym folderze projektu wpisz:
 npm test
 ```
 
-Wynik: **32/32 testy zielone (100% pass, czas wykonania ~40 ms)**.
-Dokumentacja testów: [`docs/TESTS.md`](./docs/TESTS.md).
+Wynik: **77/77 testów zielonych (100% pass)**.

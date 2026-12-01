@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadFokus } from './load-fokus.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,115 +19,9 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
   describe('1. Algorytm Efektywnej Pilności (Reguła MAX & Dni Robocze)', () => {
     const URGENCY_WEIGHT = { LAST: 1, NORMAL: 2, HIGH: 3, ASAP: 4 };
 
-    function formatLocalYMD(d) {
-      const y = d.getFullYear();
-      const mo = String(d.getMonth() + 1).padStart(2, '0');
-      const da = String(d.getDate()).padStart(2, '0');
-      return `${y}-${mo}-${da}`;
-    }
-
-    function parseLocalDate(isoStr) {
-      if (!isoStr) return new Date();
-      const [y, m, d] = String(isoStr).split('-').map(Number);
-      return new Date(y, (m || 1) - 1, d || 1);
-    }
-
-    function getPolishHolidayDetails(year) {
-      const map = {
-        [`${year}-01-01`]: 'Nowy Rok',
-        [`${year}-01-06`]: 'Święto Trzech Króli',
-        [`${year}-05-01`]: 'Święto Pracy',
-        [`${year}-05-03`]: 'Święto Konstytucji 3 Maja',
-        [`${year}-08-15`]: 'Wniebowzięcie NMP',
-        [`${year}-11-01`]: 'Wszystkich Świętych',
-        [`${year}-11-11`]: 'Narodowe Święto Niepodległości',
-        [`${year}-12-25`]: 'Boże Narodzenie (I)',
-        [`${year}-12-26`]: 'Boże Narodzenie (II)'
-      };
-      const a = year % 19, b = Math.floor(year / 100), c = year % 100;
-      const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
-      const g = Math.floor((b - f + 1) / 3);
-      const h = (19 * a + b - d - g + 15) % 30;
-      const i = Math.floor(c / 4), k = c % 4;
-      const l = (32 + 2 * e + 2 * i - h - k) % 7;
-      const m = Math.floor((a + 11 * h + 22 * l) / 451);
-      const month = Math.floor((h + l - 7 * m + 114) / 31);
-      const day = ((h + l - 7 * m + 114) % 31) + 1;
-      const easter = new Date(year, month - 1, day);
-      const easterMon = new Date(year, month - 1, day + 1);
-      const corpus = new Date(year, month - 1, day + 60);
-      map[formatLocalYMD(easter)] = 'Wielkanoc';
-      map[formatLocalYMD(easterMon)] = 'Poniedziałek Wielkanocny';
-      map[formatLocalYMD(corpus)] = 'Boże Ciało';
-      return map;
-    }
-
-    function countBusinessDays(todayISO, dueISO, freeDaysSet = new Set()) {
-      if (!dueISO) return null;
-      if (dueISO === todayISO) return 0;
-      const today = parseLocalDate(todayISO);
-      const due = parseLocalDate(dueISO);
-
-      if (due < today) {
-        let cur = new Date(due);
-        let count = 0;
-        while (formatLocalYMD(cur) !== todayISO) {
-          cur.setDate(cur.getDate() + 1);
-          const iso = formatLocalYMD(cur);
-          const dayOfWeek = cur.getDay();
-          const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-          if (!isWeekend && !freeDaysSet.has(iso)) count--;
-        }
-        return count;
-      }
-
-      let cur = new Date(today);
-      let count = 0;
-      while (formatLocalYMD(cur) !== dueISO) {
-        cur.setDate(cur.getDate() + 1);
-        const iso = formatLocalYMD(cur);
-        const dayOfWeek = cur.getDay();
-        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-        if (!isWeekend && !freeDaysSet.has(iso)) count++;
-      }
-      return count;
-    }
-
+    // Prawdziwa implementacja z release/Fokus.html (dziś = todayISO, urlopy z calendarEvents)
     function computeEffectiveUrgency(task, todayISO = '2026-11-06', calendarEvents = []) {
-      const tagWeight = URGENCY_WEIGHT[task.urgencyTag] || 2;
-      let dateWeight = 1;
-      let daysLeft = null;
-
-      if (task.dueDate) {
-        const year = parseLocalDate(todayISO).getFullYear();
-        const holidays = getPolishHolidayDetails(year);
-        const freeSet = new Set(Object.keys(holidays));
-
-        calendarEvents.forEach(evt => {
-          if (evt.type === 'VACATION' || evt.isAllDay) {
-            freeSet.add(evt.dateISO);
-          }
-        });
-
-        daysLeft = countBusinessDays(todayISO, task.dueDate, freeSet);
-        if (daysLeft <= 1) dateWeight = 4;       // Dziś, jutro robocze lub po terminie -> ASAP
-        else if (daysLeft <= 3) dateWeight = 3;  // 2-3 dni robocze -> Wysoka
-        else if (daysLeft <= 7) dateWeight = 2;  // 4-7 dni roboczych -> Standard
-        else dateWeight = 1;                     // > 7 dni roboczych -> Last
-      }
-
-      const maxWeight = Math.max(tagWeight, dateWeight);
-      const level = Object.keys(URGENCY_WEIGHT).find(k => URGENCY_WEIGHT[k] === maxWeight) || 'NORMAL';
-      const boostedByDate = dateWeight > tagWeight;
-
-      return {
-        level,
-        weight: maxWeight,
-        boostedByDate,
-        daysLeft,
-        isUrgentForMatrix: maxWeight >= 3,
-        isImportantForMatrix: task.importance === 'CRITICAL' || task.importance === 'HIGH' || task.importance === 'IMPORTANT'
-      };
+      return loadFokus({ today: todayISO }).computeEffectiveUrgency(task, calendarEvents);
     }
 
     test('W piątek zadanie z terminem na poniedziałek awansuje do ASAP (1 dzień roboczy)', () => {
@@ -353,37 +248,12 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
   // 5. STRAŻNIK 1.6: NIEMODYFIKOWALNY "DUPOCHRON" (APPEND-ONLY AUDIT LOG)
   // =========================================================================
   describe('5. Dupochron: originalDueDate jest nienadpisywalne + Append-Only Log', () => {
-    test('Zmiana terminu nigdy nie nadpisuje pola originalDueDate', () => {
-      const task = {
-        id: 'tsk_test',
-        dueDate: '2026-11-05',
-        originalDueDate: '2026-11-05',
-        auditLog: []
-      };
+    test('Zmiana terminu nigdy nie nadpisuje pola originalDueDate (applyTaskPriorityChanges z Fokus.html)', () => {
+      const { applyTaskPriorityChanges } = loadFokus();
+      const task = { id: 'tsk_test', dueDate: '2026-11-05', originalDueDate: '2026-11-05', urgencyTag: 'NORMAL', importance: 'HIGH', auditLog: [] };
 
-      // Pierwsze przesunięcie
-      const shift1Date = '2026-11-10';
-      if (!task.originalDueDate && task.dueDate) task.originalDueDate = task.dueDate;
-      task.dueDate = shift1Date;
-      task.auditLog.unshift({
-        id: 'log_1',
-        changeType: 'DUE_DATE_CHANGED',
-        oldValue: '2026-11-05',
-        newValue: shift1Date,
-        reasonComment: 'Przesunięcie 1'
-      });
-
-      // Drugie przesunięcie
-      const shift2Date = '2026-11-15';
-      if (!task.originalDueDate && task.dueDate) task.originalDueDate = task.dueDate;
-      task.dueDate = shift2Date;
-      task.auditLog.unshift({
-        id: 'log_2',
-        changeType: 'DUE_DATE_CHANGED',
-        oldValue: shift1Date,
-        newValue: shift2Date,
-        reasonComment: 'Przesunięcie 2'
-      });
+      applyTaskPriorityChanges(task, { dueDate: '2026-11-10' }, { reasonComment: 'Przesunięcie 1' });
+      applyTaskPriorityChanges(task, { dueDate: '2026-11-15' }, { reasonComment: 'Przesunięcie 2' });
 
       assert.equal(task.originalDueDate, '2026-11-05');
       assert.equal(task.dueDate, '2026-11-15');
@@ -430,109 +300,7 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
   // 7. ZADANIA CYKLICZNE (SOP): RECURRENCE ENGINE
   // =========================================================================
   describe('7. Logika odnawiania zadań cyklicznych (SOP)', () => {
-    function isHoliday(isoStr) {
-      if (!isoStr) return false;
-      const [y, m, d] = isoStr.split('-').map(Number);
-      if (m === 1 && d === 1) return true; // Nowy Rok
-      if (m === 1 && d === 6) return true; // Trzech Króli
-      if (m === 5 && d === 1) return true; // Święto Pracy
-      if (m === 5 && d === 3) return true; // Konstytucji
-      if (m === 11 && d === 1) return true; // Wszystkich Świętych
-      if (m === 11 && d === 11) return true; // Niepodległości
-      return false;
-    }
-
-    function computeNextRecurrenceDate(baseIso, recurrence, rule = null) {
-      const parts = baseIso.split('-');
-      const y = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10) - 1;
-      const day = parseInt(parts[2], 10);
-
-      if (!rule || !rule.pattern || rule.pattern === 'STANDARD') {
-        const d = new Date(y, m, day);
-        if (recurrence === 'WEEKLY') d.setDate(d.getDate() + 7);
-        else if (recurrence === 'MONTHLY') d.setMonth(d.getMonth() + 1);
-        else if (recurrence === 'QUARTERLY') d.setMonth(d.getMonth() + 3);
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const dateStr = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${dateStr}`;
-      }
-
-      if (recurrence === 'WEEKLY' && rule.pattern === 'WEEKLY_DAY') {
-        const targetWeekday = parseInt(rule.weekday != null ? rule.weekday : 1, 10);
-        const d = new Date(y, m, day);
-        d.setDate(d.getDate() + 1);
-        while (d.getDay() !== targetWeekday) {
-          d.setDate(d.getDate() + 1);
-        }
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const dateStr = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${dateStr}`;
-      }
-
-      if (recurrence === 'MONTHLY' && rule.pattern === 'DAY_OF_MONTH') {
-        let nextYear = y;
-        let nextMonth = m + 1;
-        if (nextMonth > 11) {
-          nextMonth = 0;
-          nextYear++;
-        }
-        const targetDay = parseInt(rule.day, 10) || 10;
-        const maxDays = new Date(nextYear, nextMonth + 1, 0).getDate();
-        const finalDay = Math.min(targetDay, maxDays);
-        const d = new Date(nextYear, nextMonth, finalDay);
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const dateStr = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${dateStr}`;
-      }
-
-      if (recurrence === 'MONTHLY' && rule.pattern === 'FIRST_WORKDAY') {
-        let nextYear = y;
-        let nextMonth = m + 1;
-        if (nextMonth > 11) {
-          nextMonth = 0;
-          nextYear++;
-        }
-        const d = new Date(nextYear, nextMonth, 1);
-        while (d.getDay() === 0 || d.getDay() === 6 || isHoliday(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)) {
-          d.setDate(d.getDate() + 1);
-        }
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const dateStr = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${dateStr}`;
-      }
-
-      if (recurrence === 'MONTHLY' && rule.pattern === 'LAST_WORKDAY') {
-        let nextYear = y;
-        let nextMonth = m + 1;
-        if (nextMonth > 11) {
-          nextMonth = 0;
-          nextYear++;
-        }
-        const lastDay = new Date(nextYear, nextMonth + 1, 0).getDate();
-        const d = new Date(nextYear, nextMonth, lastDay);
-        while (d.getDay() === 0 || d.getDay() === 6 || isHoliday(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)) {
-          d.setDate(d.getDate() - 1);
-        }
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const dateStr = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${dateStr}`;
-      }
-
-      const d = new Date(y, m, day);
-      if (recurrence === 'WEEKLY') d.setDate(d.getDate() + 7);
-      else if (recurrence === 'MONTHLY') d.setMonth(d.getMonth() + 1);
-      else if (recurrence === 'QUARTERLY') d.setMonth(d.getMonth() + 3);
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const dateStr = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${dateStr}`;
-    }
+    const { computeNextRecurrenceDate } = loadFokus();
 
     test('WEEKLY dodaje dokładnie 7 dni', () => {
       assert.equal(computeNextRecurrenceDate('2026-11-01', 'WEEKLY'), '2026-11-08');
@@ -585,7 +353,7 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(lines.length >= 2000, `Oczekiwano >= 2000 linii, znaleziono ${lines.length}`);
     });
 
-    test('Fokus.html zawiera 5 zakładek operacyjnych w Segmented Control oraz Słowniki i Instrukcję', () => {
+    test('Fokus.html zawiera 6 zakładek w Segmented Control oraz Słowniki i Instrukcję w menu ustawień', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
       assert.ok(content.includes('id="navBtn-DAY"'), 'Brak przycisku Mój Dzień');
       assert.ok(content.includes('id="navBtn-MATRIX"'), 'Brak przycisku Eisenhower');
@@ -1072,6 +840,36 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(content.includes('id="pipNtWaitingToggle"'), 'Brak checkboxa pipNtWaitingToggle w PiP');
       assert.ok(content.includes('id="pipNtMilestonesText"'), 'Brak pola kroków milowych pipNtMilestonesText w PiP');
       assert.ok(content.includes('id="pipNtNotes"'), 'Brak pola notatek roboczych pipNtNotes w PiP');
+
+      // Edycja kroków milowych i notatek w oknie PiP
+      assert.ok(content.includes('function editMilestone('), 'Brak funkcji editMilestone');
+      assert.ok(content.includes('pip-edit-m-btn'), 'Brak przycisku edycji kroku pip-edit-m-btn w PiP');
+      assert.ok(content.includes('pip-del-m-btn'), 'Brak przycisku usunięcia kroku pip-del-m-btn w PiP');
+      assert.ok(content.includes('pip-inline-edit-input'), 'Brak pola inline edycji kroku pip-inline-edit-input w PiP');
+      assert.ok(content.includes('id="pipNewMilestoneInput"'), 'Brak pola dodawania kroku pipNewMilestoneInput w PiP');
+      assert.ok(content.includes('id="pipAddMilestoneBtn"'), 'Brak przycisku pipAddMilestoneBtn w PiP');
+      assert.ok(content.includes('id="pipTaskNotesInput"'), 'Brak pola autozapisu opisu pipTaskNotesInput w PiP');
+      assert.ok(content.includes('id="pipNotesSavedIndicator"'), 'Brak wskaźnika zapisu pipNotesSavedIndicator w PiP');
+
+      // Obsługa kolizji ze zbliżającym się spotkaniem w oknie PiP
+      assert.ok(content.includes("pipState.view = 'CONFLICT'"), 'Brak widoku CONFLICT w PiP');
+      assert.ok(content.includes('function cancelPomodoroConflict('), 'Brak funkcji cancelPomodoroConflict');
+      assert.ok(content.includes('id="pipConflictShortenBtn"'), 'Brak przycisku skrócenia sesji pipConflictShortenBtn w PiP');
+      assert.ok(content.includes('id="pipConflictFullBtn"'), 'Brak przycisku pełnej sesji pipConflictFullBtn w PiP');
+      assert.ok(content.includes('id="pipConflictCancelBtn"'), 'Brak przycisku anulowania pipConflictCancelBtn w PiP');
+
+      // Układ PiP: zegar bezpośrednio pod logo (przed listą zadań) oraz baner aktywnej sesji
+      const timerIdx = content.indexOf('id="pipClockDisplay"');
+      const taskSelectIdx = content.indexOf('id="pipTaskSelect"');
+      assert.ok(timerIdx > 0 && taskSelectIdx > 0 && timerIdx < taskSelectIdx, 'W PiP zegar powinien znajdować się powyżej listy zadań pipTaskSelect');
+      assert.ok(content.includes('id="pipJumpToSessionTaskBtn"'), 'Brak przycisku powrotu do zadania sesji pipJumpToSessionTaskBtn w PiP');
+      assert.ok(content.includes('Zegar płynie dla zadania:'), 'Brak banera aktywnej sesji w Kafelku 01 aplikacji głównej');
+      assert.ok(content.includes('Zegar płynie dla:'), 'Brak banera aktywnej sesji w oknie PiP');
+
+      // Obsługa motywu jasnego i ciemnego w oknie PiP (Apple Soft Bento)
+      assert.ok(content.includes("darkMode: 'class'"), 'Brak konfiguracji darkMode: class dla okna PiP');
+      assert.ok(content.includes("doc.documentElement.classList.toggle('dark', isDark)"), 'Brak przełączania klasy dark na documentElement w PiP');
+      assert.ok(content.includes("html:not(.dark), html:not(.dark) body"), 'Brak reguł CSS dla trybu jasnego w PiP');
     });
 
     test('Wszystkie bloki <script> w Fokus.html kompilują się bez żadnych błędów składni (SyntaxError check)', () => {

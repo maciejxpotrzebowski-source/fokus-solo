@@ -853,8 +853,33 @@
         <button id="mcContinueBtn" class="w-full py-2.5 px-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E] text-zinc-700 dark:text-zinc-200 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 transition">
           Uruchom pełną sesję mimo spotkania
         </button>
-        <button onclick="closeModal('meetingConflictModal')" class="w-full py-2 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+        <button onclick="cancelPomodoroConflict()" class="w-full py-2 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
           Nie, anuluj
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 6b: PRZEŁĄCZENIE STOPERA NA INNE ZADANIE (BEZ UTRATY CZASU)          -->
+  <!-- ========================================================================= -->
+  <div id="switchSessionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/30 dark:bg-black/70 backdrop-blur-sm p-4">
+    <div class="bento-card max-w-md w-full space-y-4 fade-in">
+      <span class="text-xs uppercase tracking-widest text-zinc-400 font-medium">Trwa inna sesja skupienia</span>
+      <div>
+        <div id="sssCurrentTask" class="text-sm font-semibold text-zinc-800 dark:text-zinc-100"></div>
+        <div id="sssMeasured" class="text-xs text-zinc-400 font-mono mt-0.5"></div>
+      </div>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400">Co zrobić z naliczonym czasem przed przełączeniem na: <strong id="sssTargetTask" class="text-zinc-800 dark:text-zinc-100"></strong>?</p>
+      <div class="flex flex-col gap-2">
+        <button id="sssSaveBtn" type="button" onclick="resolveSessionSwitch('SAVE')" class="theme-accent-btn w-full px-5 py-2.5 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] hover:opacity-90 transition">
+          Zapisz czas i przełącz
+        </button>
+        <button id="sssDiscardBtn" type="button" onclick="resolveSessionSwitch('DISCARD')" class="w-full px-5 py-2.5 rounded-full text-xs font-medium text-rose-500 bg-rose-500/10 hover:bg-rose-500/15 transition">
+          Odrzuć czas i przełącz
+        </button>
+        <button id="sssStayBtn" type="button" onclick="resolveSessionSwitch('STAY')" class="w-full px-5 py-2.5 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-[#F5F5F7] dark:bg-[#2C2C2E] transition">
+          Zostań przy obecnym zadaniu
         </button>
       </div>
     </div>
@@ -1247,7 +1272,7 @@
       activeView: 'DAY',          // 'DAY' | 'MATRIX' | 'CALENDAR' | 'WAITING' | 'REPORTS' | 'DICTIONARIES' | 'GUIDE'
       selectedTaskId: null,
       card1Tab: 'STEPS',          // 'STEPS' | 'HISTORY'
-      reportPeriod: 'MONTH',      // 'TODAY' | 'WEEK' | 'MONTH' | 'QUARTER' | 'ALL'
+      reportPeriod: 'WEEK',       // 'DAY' | 'WEEK' (pn–pt) | 'MONTH' | 'QUARTER' | 'ALL' — okresy kalendarzowe
       lastBackupDate: null,
       calendarEvents: [],
       people: [
@@ -1374,7 +1399,8 @@
     let dupochronContext = {
       mode: 'DEADLINE', // 'DEADLINE' | 'WAITING_FOR'
       taskId: null,
-      selectedReasonCategory: 'HIGHER_PRIORITY_INJECTION'
+      selectedReasonCategory: 'HIGHER_PRIORITY_INJECTION',
+      pendingFormChanges: false
     };
 
     // Filtr widoku Macierzy
@@ -1426,7 +1452,8 @@
     }
 
     function normalizeDatabase(parsed) {
-      const data = { ...DEFAULT_DB, ...parsed };
+      // Głęboka kopia domyślnej bazy — wczytane dane nie mogą współdzielić tablic z DEFAULT_DB
+      const data = { ...JSON.parse(JSON.stringify(DEFAULT_DB)), ...parsed };
       if (parsed.peopleDictionary && !parsed.people) {
         data.people = parsed.peopleDictionary;
       }
@@ -1436,9 +1463,9 @@
       if (parsed.timeSessions && !parsed.timeLogs) {
         data.timeLogs = parsed.timeSessions;
       }
-      if (!data.people) data.people = DEFAULT_DB.people;
-      if (!data.categories) data.categories = DEFAULT_DB.categories;
-      if (!data.timeLogs) data.timeLogs = DEFAULT_DB.timeLogs;
+      if (!data.people) data.people = JSON.parse(JSON.stringify(DEFAULT_DB.people));
+      if (!data.categories) data.categories = JSON.parse(JSON.stringify(DEFAULT_DB.categories));
+      if (!data.timeLogs) data.timeLogs = JSON.parse(JSON.stringify(DEFAULT_DB.timeLogs));
       if (!data.logoAccentColor) data.logoAccentColor = '#10B981';
       if (!data.pageThemeColor) data.pageThemeColor = 'NEUTRAL';
       if (!data.customPageThemeColor) data.customPageThemeColor = '#3B82F6';
@@ -1453,7 +1480,7 @@
       }
 
       if (!data.calendarEvents || !Array.isArray(data.calendarEvents)) {
-        data.calendarEvents = DEFAULT_DB.calendarEvents || [];
+        data.calendarEvents = JSON.parse(JSON.stringify(DEFAULT_DB.calendarEvents || []));
       }
 
       data.tasks = (data.tasks || []).map(normalizeTask);
@@ -1471,7 +1498,7 @@
           if (prefs.theme) db.theme = prefs.theme;
           if (prefs.activeView) db.activeView = prefs.activeView;
           if (prefs.card1Tab) db.card1Tab = prefs.card1Tab;
-          if (prefs.reportPeriod) db.reportPeriod = prefs.reportPeriod;
+          if (prefs.reportPeriod) db.reportPeriod = normalizeReportPeriod(prefs.reportPeriod);
           if (typeof prefs.chimeVolume === 'number') db.chimeVolume = prefs.chimeVolume;
           if (typeof prefs.pipEnabled === 'boolean') db.pipEnabled = prefs.pipEnabled;
           if (typeof prefs.pipAutoOpen === 'boolean') db.pipAutoOpen = prefs.pipAutoOpen;
@@ -1640,6 +1667,7 @@
         } catch (e) {}
 
         if (directoryHandle) await ensureDailyBackup();
+        else maybeRemindFileModeBackup();
         lastSavedAt = new Date();
         updateDbStatusUI('CONNECTED');
         return true;
@@ -2272,6 +2300,22 @@
         contBtn.onclick = () => proceedPomodoroConflict('FULL');
       }
       openModal('meetingConflictModal');
+
+      if (pipWindow && !pipWindow.closed) {
+        pipState.view = 'CONFLICT';
+        pipState.conflictInfo = { conflict, targetId };
+        renderPiPContent();
+      }
+    }
+
+    function cancelPomodoroConflict() {
+      pendingConflictDecision = null;
+      closeModal('meetingConflictModal');
+      if (pipWindow && !pipWindow.closed) {
+        pipState.view = 'TIMER';
+        pipState.conflictInfo = null;
+        renderPiPContent();
+      }
     }
 
     function proceedPomodoroConflict(action) {
@@ -2285,7 +2329,14 @@
         timer.plannedMinutes = mins;
         timer.remainingSeconds = mins * 60;
       }
+      if (pipWindow && !pipWindow.closed) {
+        pipState.view = 'TIMER';
+        pipState.conflictInfo = null;
+      }
       startPomodoroTimer(targetId);
+      if (pipWindow && !pipWindow.closed) {
+        renderPiPContent();
+      }
     }
 
     function tickPomodoro() {
@@ -2331,7 +2382,8 @@
     function togglePomodoro(taskId) {
       if (!requireDb()) return;
       const activeTask = getActiveMyDayTask();
-      const targetId = taskId || (activeTask ? activeTask.id : null);
+      const hasWork = timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
+      const targetId = (hasWork && timer.taskId) ? timer.taskId : (taskId || (activeTask ? activeTask.id : null));
       if (!targetId) return;
 
       if (timer.running && timer.taskId === targetId) {
@@ -2340,6 +2392,9 @@
         timer.running = false;
         savePomodoroState();
         updateTimerUI();
+        if (pipWindow && !pipWindow.closed) {
+          renderPiPContent();
+        }
         return;
       }
 
@@ -2355,14 +2410,65 @@
       startPomodoroTimer(targetId);
     }
 
+    function timerHasWork() {
+      return timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
+    }
+
+    function resetTimerForTask(taskId) {
+      clearInterval(timer.intervalId);
+      timer.running = false;
+      timer.taskId = taskId;
+      timer.remainingSeconds = timer.plannedMinutes * 60;
+      timer.isOvertime = false;
+      timer.overtimeSeconds = 0;
+      timer.chimePlayed = false;
+      timer.sessionStartedAt = null;
+      timer.targetEndTimestamp = null;
+    }
+
+    // Przełączenie stopera na inne zadanie: najpierw decyzja, co z naliczonym czasem
+    let pendingSwitchTargetId = null;
+
+    function openSwitchSessionModal(targetId) {
+      pendingSwitchTargetId = targetId;
+      const cur = db.tasks.find(x => x.id === timer.taskId);
+      const tgt = db.tasks.find(x => x.id === targetId);
+      const m = getCurrentTimerMeasurement();
+      document.getElementById('sssCurrentTask').textContent = cur ? cur.title : 'Poprzednie zadanie';
+      document.getElementById('sssTargetTask').textContent = tgt ? tgt.title : 'nowe zadanie';
+      document.getElementById('sssMeasured').textContent = `Naliczono: ${m.totalMin} min${m.overtimeMin > 0 ? ` (w tym +${m.overtimeMin} min Overtime)` : ''}`;
+      openModal('switchSessionModal');
+    }
+
+    function resolveSessionSwitch(choice) {
+      const targetId = pendingSwitchTargetId;
+      pendingSwitchTargetId = null;
+      closeModal('switchSessionModal');
+      if (!targetId || choice === 'STAY') return;
+      if (choice === 'SAVE') {
+        // Zapis do POPRZEDNIEGO zadania; nowy stoper rusza dopiero po zapisie
+        finishAndSavePomodoroSession(targetId);
+        return;
+      }
+      resetTimerForTask(targetId);
+      try { localStorage.removeItem(POMODORO_STORAGE_KEY); } catch (e) {}
+      showToast('Odrzucono naliczony czas poprzedniej sesji');
+      startPomodoroTimer(targetId);
+    }
+
+    function getCurrentTimerMeasurement() {
+      const elapsedPlannedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
+      const elapsedPlannedMin = Math.max(1, Math.round(elapsedPlannedSec / 60));
+      const overtimeMin = Math.round(timer.overtimeSeconds / 60);
+      const totalMin = timer.isOvertime ? (timer.plannedMinutes + overtimeMin) : elapsedPlannedMin;
+      return { overtimeMin, totalMin, startedAtIso: timer.sessionStartedAt || new Date().toISOString() };
+    }
+
     function startPomodoroTimer(targetId) {
       if (timer.taskId && timer.taskId !== targetId) {
-        const hasWork = timer.running || timer.remainingSeconds < timer.plannedMinutes * 60 || timer.isOvertime;
-        if (hasWork) {
-          const saveOld = confirm('Trwa inna sesja Pomodoro. Czy chcesz zakończyć i zapisać dotychczasowy czas przed przełączeniem zadania?');
-          if (saveOld) {
-            finishAndSavePomodoroSession();
-          }
+        if (timerHasWork()) {
+          openSwitchSessionModal(targetId);
+          return;
         }
         timer.taskId = targetId;
         timer.remainingSeconds = timer.plannedMinutes * 60;
@@ -2414,8 +2520,9 @@
     let pendingPomodoroSession = null;
 
     function openConfirmPomodoroSessionModal(info) {
+      if (!info.taskId) info.taskId = timer.taskId;
       pendingPomodoroSession = info;
-      const t = db.tasks.find(x => x.id === timer.taskId);
+      const t = db.tasks.find(x => x.id === info.taskId);
       const titleEl = document.getElementById('cpsTaskTitle');
       if (titleEl) titleEl.textContent = t ? t.title : 'Sesja skupienia';
 
@@ -2523,16 +2630,29 @@
       const planned = pendingPomodoroSession.plannedMinutes;
       const overtime = Math.max(0, mins - planned);
       const startedAt = pendingPomodoroSession.startedAtIso;
+      const sessionTaskId = pendingPomodoroSession.taskId || timer.taskId;
+      const thenStartTaskId = pendingPomodoroSession.thenStartTaskId || null;
 
       closeModal('confirmPomodoroSessionModal');
       pendingPomodoroSession = null;
-      savePomodoroSessionDirect(mins, planned, overtime, startedAt, note);
+      savePomodoroSessionDirect(mins, planned, overtime, startedAt, note, sessionTaskId);
+      if (thenStartTaskId) {
+        resetTimerForTask(thenStartTaskId);
+        startPomodoroTimer(thenStartTaskId);
+      }
     }
 
     function discardPomodoroSession() {
       if (!confirm('Czy na pewno chcesz odrzucić tę sesję bez zapisywania w bazie?')) return;
       closeModal('confirmPomodoroSessionModal');
+      const thenStartTaskId = pendingPomodoroSession && pendingPomodoroSession.thenStartTaskId;
       pendingPomodoroSession = null;
+      if (thenStartTaskId) {
+        resetTimerForTask(thenStartTaskId);
+        try { localStorage.removeItem(POMODORO_STORAGE_KEY); } catch (e) {}
+        startPomodoroTimer(thenStartTaskId);
+        return;
+      }
 
       timer.remainingSeconds = timer.plannedMinutes * 60;
       timer.isOvertime = false;
@@ -2546,11 +2666,11 @@
       showToast('Odrzucono sesję skupienia (nie zapisano)');
     }
 
-    function savePomodoroSessionDirect(totalMin, plannedMin, overtimeMin, startedAtIso, customNote = null) {
+    function savePomodoroSessionDirect(totalMin, plannedMin, overtimeMin, startedAtIso, customNote = null, sessionTaskId = timer.taskId) {
       const note = customNote || (overtimeMin > 0 ? `Sesja Pomodoro (${plannedMin}m + ${overtimeMin}m Overtime)` : `Sesja Pomodoro (${totalMin}m)`);
       const logEntry = {
         id: generateId('ses'),
-        taskId: timer.taskId,
+        taskId: sessionTaskId,
         date: getTodayISO(),
         dateISO: getTodayISO(),
         startedAt: startedAtIso,
@@ -2566,7 +2686,7 @@
 
       db.timeLogs.unshift(logEntry);
 
-      const t = db.tasks.find(x => x.id === timer.taskId);
+      const t = db.tasks.find(x => x.id === sessionTaskId);
       if (t) {
         t.auditLog.unshift({
           id: generateId('log'),
@@ -2577,6 +2697,8 @@
       }
 
       // Reset zegara
+      const currentViewed = getActiveMyDayTask();
+      timer.taskId = currentViewed ? currentViewed.id : null;
       timer.remainingSeconds = timer.plannedMinutes * 60;
       timer.isOvertime = false;
       timer.overtimeSeconds = 0;
@@ -2588,14 +2710,19 @@
       savePomodoroState();
       saveDatabase();
       renderApp();
+      if (pipWindow && !pipWindow.closed) {
+        renderPiPContent();
+      }
       showToast(`Zapisano sesję (${totalMin} min) w historii i raportach`);
     }
 
-    function finishAndSavePomodoroSession() {
+    function finishAndSavePomodoroSession(thenStartTaskId = null) {
       if (!requireDb()) return;
       if (!timer.taskId) return;
+      if (typeof thenStartTaskId !== 'string') thenStartTaskId = null; // wywołanie z onclick
       clearInterval(timer.intervalId);
       timer.running = false;
+      const sessionTaskId = timer.taskId;
 
       const elapsedPlannedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
       const elapsedPlannedMin = Math.max(1, Math.round(elapsedPlannedSec / 60));
@@ -2609,12 +2736,18 @@
           plannedMinutes: timer.plannedMinutes,
           overtimeMinutes: overtimeMin,
           totalMinutes: totalMin,
-          startedAtIso
+          startedAtIso,
+          taskId: sessionTaskId,
+          thenStartTaskId
         });
         return;
       }
 
-      savePomodoroSessionDirect(totalMin, timer.plannedMinutes, overtimeMin, startedAtIso);
+      savePomodoroSessionDirect(totalMin, timer.plannedMinutes, overtimeMin, startedAtIso, null, sessionTaskId);
+      if (thenStartTaskId) {
+        resetTimerForTask(thenStartTaskId);
+        startPomodoroTimer(thenStartTaskId);
+      }
     }
 
     function formatClock(sec) {
@@ -2704,11 +2837,13 @@
     let pipLastTaskId = null;
 
     const pipState = {
-      view: 'TIMER',       // 'TIMER' | 'ADJUST' | 'NEW_TASK' | 'WAITING_MODAL'
+      view: 'TIMER',       // 'TIMER' | 'ADJUST' | 'NEW_TASK' | 'WAITING_MODAL' | 'CONFLICT'
       activeTab: 'STEPS',  // 'STEPS' | 'DESC'
       quickAddOpen: false,
       timerMenuOpen: false,
       adjustInfo: null,
+      conflictInfo: null,
+      editingMilestoneId: null,
       waitingTask: null,
       notice: null,
       noticeTimeout: null
@@ -2723,6 +2858,103 @@
           renderPiPContent();
         }
       }, 3500);
+    }
+
+    function setupPiPWindowStyles(targetWin) {
+      if (!targetWin) return;
+      const doc = targetWin.document;
+
+      // 1. Konfiguracja Tailwind z wymuszeniem darkMode: 'class' (kluczowe, by tryb systemowy macOS nie psuł trybu jasnego)
+      const twConfig = doc.createElement('script');
+      twConfig.textContent = `
+        window.tailwind = {
+          config: {
+            darkMode: 'class',
+            theme: {
+              extend: {
+                fontFamily: {
+                  sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                  mono: ['JetBrains Mono', 'SF Mono', 'monospace']
+                }
+              }
+            }
+          }
+        };
+      `;
+      doc.head.appendChild(twConfig);
+
+      // 2. Skrypt Tailwind CDN
+      const twScript = doc.createElement('script');
+      twScript.src = 'https://cdn.tailwindcss.com';
+      twScript.onload = () => {
+        if (pipWindow && !pipWindow.closed) {
+          renderPiPContent();
+        }
+      };
+      doc.head.appendChild(twScript);
+
+      // 3. Czcionki Google Inter i JetBrains Mono
+      const fontLink = doc.createElement('link');
+      fontLink.rel = 'stylesheet';
+      fontLink.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap';
+      doc.head.appendChild(fontLink);
+
+      // 4. Kopia stylów bazowych ze strony głównej
+      document.querySelectorAll('style').forEach(st => {
+        const copy = doc.createElement('style');
+        copy.textContent = st.textContent;
+        doc.head.appendChild(copy);
+      });
+
+      // 5. Niezawodne reguły CSS gwarantujące bezbłędny kontrast w trybie jasnym (#F5F5F7 / #1D1D1F) i ciemnym (#1C1C1E / #F5F5F7)
+      const customStyle = doc.createElement('style');
+      customStyle.textContent = `
+        * { box-sizing: border-box; }
+        html, body {
+          margin: 0;
+          padding: 0;
+          font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+          -webkit-font-smoothing: antialiased;
+        }
+        html:not(.dark), html:not(.dark) body {
+          background-color: #F5F5F7 !important;
+          color: #1D1D1F !important;
+        }
+        html.dark, html.dark body {
+          background-color: #1C1C1E !important;
+          color: #F5F5F7 !important;
+        }
+        html:not(.dark) input,
+        html:not(.dark) select,
+        html:not(.dark) textarea {
+          color: #1D1D1F !important;
+        }
+        html.dark input,
+        html.dark select,
+        html.dark textarea {
+          color: #F5F5F7 !important;
+        }
+        html:not(.dark) select option {
+          background-color: #FFFFFF !important;
+          color: #1D1D1F !important;
+        }
+        html.dark select option {
+          background-color: #1C1C1E !important;
+          color: #F5F5F7 !important;
+        }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(120, 120, 128, 0.25); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(120, 120, 128, 0.45); }
+        @keyframes cursorBlink {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0; }
+        }
+        .cursor-blink {
+          animation: cursorBlink 1s infinite;
+        }
+      `;
+      doc.head.appendChild(customStyle);
     }
 
     async function toggleTimerPiP(autoOpen = false) {
@@ -2750,39 +2982,7 @@
             height: 640
           });
 
-          // Wstrzyknij skrypt Tailwind i czcionki
-          const twScript = pipWindow.document.createElement('script');
-          twScript.src = 'https://cdn.tailwindcss.com';
-          pipWindow.document.head.appendChild(twScript);
-
-          const fontLink = pipWindow.document.createElement('link');
-          fontLink.rel = 'stylesheet';
-          fontLink.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap';
-          pipWindow.document.head.appendChild(fontLink);
-
-          document.querySelectorAll('style').forEach(st => {
-            const copy = pipWindow.document.createElement('style');
-            copy.textContent = st.textContent;
-            pipWindow.document.head.appendChild(copy);
-          });
-
-          const customStyle = pipWindow.document.createElement('style');
-          customStyle.textContent = `
-            * { box-sizing: border-box; }
-            body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
-            ::-webkit-scrollbar { width: 4px; height: 4px; }
-            ::-webkit-scrollbar-track { background: transparent; }
-            ::-webkit-scrollbar-thumb { background: rgba(120, 120, 128, 0.25); border-radius: 4px; }
-            ::-webkit-scrollbar-thumb:hover { background: rgba(120, 120, 128, 0.45); }
-            @keyframes cursorBlink {
-              0%, 100% { opacity: 1; }
-              50% { opacity: 0; }
-            }
-            .cursor-blink {
-              animation: cursorBlink 1s infinite;
-            }
-          `;
-          pipWindow.document.head.appendChild(customStyle);
+          setupPiPWindowStyles(pipWindow);
 
           pipWindow.addEventListener('pagehide', () => {
             pipWindow = null;
@@ -2832,31 +3032,7 @@
         const top = 60;
         pipWindow = window.open('', 'FokusMiniTimer', `width=440,height=640,top=${top},left=${left},menubar=no,toolbar=no,location=no,status=no,resizable=yes`);
         if (pipWindow) {
-          const twScript = pipWindow.document.createElement('script');
-          twScript.src = 'https://cdn.tailwindcss.com';
-          pipWindow.document.head.appendChild(twScript);
-          document.querySelectorAll('style').forEach(st => {
-            const copy = pipWindow.document.createElement('style');
-            copy.textContent = st.textContent;
-            pipWindow.document.head.appendChild(copy);
-          });
-          const customStyle = pipWindow.document.createElement('style');
-          customStyle.textContent = `
-            * { box-sizing: border-box; }
-            body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
-            ::-webkit-scrollbar { width: 4px; height: 4px; }
-            ::-webkit-scrollbar-track { background: transparent; }
-            ::-webkit-scrollbar-thumb { background: rgba(120, 120, 128, 0.25); border-radius: 4px; }
-            ::-webkit-scrollbar-thumb:hover { background: rgba(120, 120, 128, 0.45); }
-            @keyframes cursorBlink {
-              0%, 100% { opacity: 1; }
-              50% { opacity: 0; }
-            }
-            .cursor-blink {
-              animation: cursorBlink 1s infinite;
-            }
-          `;
-          pipWindow.document.head.appendChild(customStyle);
+          setupPiPWindowStyles(pipWindow);
           pipWindow.addEventListener('beforeunload', () => {
             pipWindow = null;
             pipState.view = 'TIMER';
@@ -3167,7 +3343,9 @@
       const isDark = db.theme === 'DARK';
 
       doc.title = 'Fokus · Stoper i Zadania';
-      doc.body.className = `${isDark ? 'dark bg-[#1C1C1E] text-white' : 'bg-[#F5F5F7] text-[#1D1D1F]'} p-3.5 select-none min-h-screen flex flex-col justify-between overflow-x-hidden`;
+      doc.documentElement.classList.toggle('dark', isDark);
+      doc.body.classList.toggle('dark', isDark);
+      doc.body.className = `${isDark ? 'dark bg-[#1C1C1E] text-[#F5F5F7]' : 'bg-[#F5F5F7] text-[#1D1D1F]'} p-3.5 select-none min-h-screen flex flex-col justify-between overflow-x-hidden`;
 
       const activeTask = getActiveMyDayTask();
       const activeTaskId = activeTask ? activeTask.id : null;
@@ -3188,67 +3366,67 @@
         const taskTitle = activeTask ? activeTask.title : 'Sesja skupienia';
 
         doc.body.innerHTML = `
-          <div class="space-y-3 flex-1 flex flex-col min-h-0 text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <div class="space-y-3 flex-1 flex flex-col min-h-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}">
             <!-- Nagłówek korekty -->
             <div class="flex items-center justify-between pb-2 border-b ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'}">
               <div class="flex items-center font-mono text-xs font-semibold select-none">
                 <span style="color: ${db.logoAccentColor || '#10B981'}" class="mr-1 font-bold">&gt;</span>
-                <span class="text-[#1D1D1F] dark:text-white">fokus</span>
+                <span class="${isDark ? 'text-white' : 'text-[#1D1D1F]'} font-bold">fokus</span>
                 <span class="w-1.5 h-3 ml-1 inline-block cursor-blink transition-colors" style="background-color: ${db.logoAccentColor || '#10B981'}"></span>
-                <span class="text-zinc-400 font-sans font-normal ml-2">· Korekta sesji</span>
+                <span class="${isDark ? 'text-zinc-400' : 'text-zinc-500'} font-sans font-normal ml-2">· Korekta sesji</span>
               </div>
-              <button type="button" id="pipAdjustBackBtn" class="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">
+              <button type="button" id="pipAdjustBackBtn" class="text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
                 ← Anuluj
               </button>
             </div>
 
             <!-- Tytuł zadania i statystyki sesji -->
             <div class="space-y-1">
-              <div class="text-xs font-semibold truncate" title="${escapeHtml(taskTitle)}">${escapeHtml(taskTitle)}</div>
-              <div class="text-[11px] font-mono text-zinc-400 flex flex-wrap items-center gap-x-2">
-                <span>Plan: <strong class="text-zinc-700 dark:text-zinc-200">${info.plannedMinutes}m</strong></span>
-                <span>Overtime: <strong class="${info.overtimeMinutes > 0 ? 'text-amber-500' : 'text-zinc-500'}">+${info.overtimeMinutes}m</strong></span>
+              <div class="text-xs font-semibold truncate ${isDark ? 'text-white' : 'text-[#1D1D1F]'}" title="${escapeHtml(taskTitle)}">${escapeHtml(taskTitle)}</div>
+              <div class="text-[11px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'} flex flex-wrap items-center gap-x-2">
+                <span>Plan: <strong class="${isDark ? 'text-zinc-200' : 'text-zinc-800'}">${info.plannedMinutes}m</strong></span>
+                <span>Overtime: <strong class="${info.overtimeMinutes > 0 ? 'text-amber-500' : (isDark ? 'text-zinc-500' : 'text-zinc-400')}">+${info.overtimeMinutes}m</strong></span>
                 <span>Zmierzono: <strong class="text-emerald-500">${info.totalMinutes}m</strong></span>
               </div>
             </div>
 
             ${info.overtimeMinutes > 0 ? `
-              <div class="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
+              <div class="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[11px] ${isDark ? 'text-amber-300' : 'text-amber-800'} leading-snug">
                 ⚠️ Sesja przekroczyła planowany czas o +${info.overtimeMinutes} min. Skoryguj rejestrowane minuty poniżej:
               </div>
             ` : ''}
 
             <!-- Licznik minut ze stepperem -5 / +5 -->
-            <div class="p-4 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60' : 'bg-white shadow-sm'} flex flex-col items-center justify-center gap-2.5">
-              <div class="text-[10px] uppercase font-mono tracking-wider text-zinc-400 font-medium">Czas sesji do zapisania w raportach</div>
+            <div class="p-4 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60 border border-white/10' : 'bg-white border border-black/5 shadow-sm'} flex flex-col items-center justify-center gap-2.5">
+              <div class="text-[10px] uppercase font-mono tracking-wider ${isDark ? 'text-zinc-400' : 'text-zinc-500'} font-medium">Czas sesji do zapisania w raportach</div>
               <div class="flex items-center justify-center gap-3">
                 <button type="button" id="pipAdjustMinus5Btn"
-                  class="w-8 h-8 rounded-full border border-black/10 dark:border-white/10 flex items-center justify-center font-mono text-xs hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition">
+                  class="w-8 h-8 rounded-full border ${isDark ? 'border-white/10 text-white hover:bg-white/10' : 'border-black/10 text-[#1D1D1F] hover:bg-black/5'} flex items-center justify-center font-mono text-xs active:scale-95 transition">
                   -5
                 </button>
                 <div class="flex items-baseline gap-1">
                   <input type="number" id="pipAdjustMinutesInput" min="1" max="720" value="${info.currentMinutes}"
-                    class="w-20 text-center font-mono text-3xl font-bold py-0.5 bg-transparent border-b-2 ${isDark ? 'border-white/20' : 'border-black/20'} outline-none focus:border-emerald-500" />
-                  <span class="text-xs font-mono text-zinc-400">min</span>
+                    class="w-20 text-center font-mono text-3xl font-bold py-0.5 bg-transparent border-b-2 ${isDark ? 'border-white/20 text-white' : 'border-black/20 text-[#1D1D1F]'} outline-none focus:border-emerald-500" />
+                  <span class="text-xs font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">min</span>
                 </div>
                 <button type="button" id="pipAdjustPlus5Btn"
-                  class="w-8 h-8 rounded-full border border-black/10 dark:border-white/10 flex items-center justify-center font-mono text-xs hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition">
+                  class="w-8 h-8 rounded-full border ${isDark ? 'border-white/10 text-white hover:bg-white/10' : 'border-black/10 text-[#1D1D1F] hover:bg-black/5'} flex items-center justify-center font-mono text-xs active:scale-95 transition">
                   +5
                 </button>
               </div>
 
               <!-- Szybkie presety minutowe -->
               <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                <button type="button" class="pip-preset-btn px-2.5 py-1 rounded-xl text-[11px] font-mono font-medium bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 transition" data-min="${info.plannedMinutes}">
+                <button type="button" class="pip-preset-btn px-2.5 py-1 rounded-xl text-[11px] font-mono font-medium ${isDark ? 'bg-white/10 text-zinc-200 hover:bg-white/20' : 'bg-black/5 text-zinc-700 hover:bg-black/10'} transition" data-min="${info.plannedMinutes}">
                   Plan: ${info.plannedMinutes}m
                 </button>
                 <button type="button" class="pip-preset-btn px-2.5 py-1 rounded-xl text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition" data-min="${info.totalMinutes}">
                   Zmierzono: ${info.totalMinutes}m
                 </button>
-                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 transition" data-min="15">15m</button>
-                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 transition" data-min="25">25m</button>
-                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 transition" data-min="45">45m</button>
-                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 transition" data-min="60">60m</button>
+                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono ${isDark ? 'text-zinc-400 hover:bg-white/10' : 'text-zinc-500 hover:bg-black/5'} transition" data-min="15">15m</button>
+                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono ${isDark ? 'text-zinc-400 hover:bg-white/10' : 'text-zinc-500 hover:bg-black/5'} transition" data-min="25">25m</button>
+                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono ${isDark ? 'text-zinc-400 hover:bg-white/10' : 'text-zinc-500 hover:bg-black/5'} transition" data-min="45">45m</button>
+                <button type="button" class="pip-preset-btn px-2 py-1 rounded-xl text-[11px] font-mono ${isDark ? 'text-zinc-400 hover:bg-white/10' : 'text-zinc-500 hover:bg-black/5'} transition" data-min="60">60m</button>
               </div>
             </div>
 
@@ -3263,7 +3441,7 @@
                 <button type="button" id="pipAdjustDiscardBtn" class="px-2.5 py-1.5 rounded-xl text-[11px] text-rose-500 hover:bg-rose-500/10 transition">
                   ✕ Odrzuć sesję
                 </button>
-                <button type="button" id="pipAdjustResumeBtn" class="px-2.5 py-1.5 rounded-xl text-[11px] text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 transition">
+                <button type="button" id="pipAdjustResumeBtn" class="px-2.5 py-1.5 rounded-xl text-[11px] ${isDark ? 'text-zinc-400 hover:bg-white/10' : 'text-zinc-500 hover:bg-black/5'} transition">
                   Kontynuuj stoper
                 </button>
               </div>
@@ -3339,7 +3517,7 @@
         if (saveBtn && inp) {
           saveBtn.onclick = () => {
             const finalMin = Math.max(1, parseInt(inp.value, 10) || info.currentMinutes);
-            savePomodoroSessionDirect(finalMin, info.plannedMinutes, info.overtimeMinutes, info.startedAtIso);
+            savePomodoroSessionDirect(finalMin, info.plannedMinutes, info.overtimeMinutes, info.startedAtIso, null, info.taskId || timer.taskId);
             pipState.view = 'TIMER';
             showPiPNotice(`Zapisano sesję: ${finalMin} min`);
             renderPiPContent();
@@ -3349,7 +3527,75 @@
       }
 
       // =======================================================================
-      // WIDOK 2: CZEKAM NA KOGOŚ (IN-WINDOW WAITING MODAL DLA ZADANIA)
+      // WIDOK 2: OSTRZEŻENIE PRZED KOLIZJĄ ZE SPOTKANIEM (IN-WINDOW CONFLICT)
+      // =======================================================================
+      if (pipState.view === 'CONFLICT' && pipState.conflictInfo) {
+        const { conflict, targetId } = pipState.conflictInfo;
+        doc.body.innerHTML = `
+          <div class="h-full flex flex-col justify-between p-3.5 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'} select-none">
+            <div class="space-y-3">
+              <!-- Pasek górny -->
+              <div class="flex items-center justify-between pb-2 border-b ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'}">
+                <div class="flex items-center font-mono text-xs font-semibold">
+                  <span style="color: ${db.logoAccentColor || '#10B981'}" class="mr-1 font-bold">&gt;</span>
+                  <span class="${isDark ? 'text-white' : 'text-[#1D1D1F]'} font-bold">fokus</span>
+                  <span class="w-1.5 h-3 ml-1 inline-block cursor-blink transition-colors" style="background-color: ${db.logoAccentColor || '#10B981'}"></span>
+                  <span class="text-amber-500 font-sans font-medium ml-2">⚠️ Spotkanie</span>
+                </div>
+                <button type="button" id="pipConflictCloseBtn" class="text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
+                  ✕
+                </button>
+              </div>
+
+              <!-- Informacja o spotkaniu -->
+              <div class="p-3 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60 border border-white/10' : 'bg-white border border-black/5 shadow-sm'} space-y-1.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-amber-500 font-semibold">
+                  Zbliżające się spotkanie
+                </div>
+                <div class="text-xs font-bold truncate ${isDark ? 'text-white' : 'text-[#1D1D1F]'}" title="${escapeHtml(conflict.meeting.title)}">
+                  ${escapeHtml(conflict.meeting.title)}
+                </div>
+                <div class="text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'} flex items-center justify-between font-mono pt-0.5">
+                  <span>Godz. ${escapeHtml(conflict.meeting.startTime || '')}</span>
+                  <span class="text-amber-500 font-bold">za ${conflict.minutesLeft} min</span>
+                </div>
+              </div>
+
+              <p class="text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} leading-snug">
+                Planowana sesja Pomodoro trwa <strong>${timer.plannedMinutes} min</strong> i nakłada się na to spotkanie. Co chcesz zrobić?
+              </p>
+            </div>
+
+            <div class="space-y-2 pt-2 mt-auto">
+              <button type="button" id="pipConflictShortenBtn"
+                class="w-full py-2.5 px-3 rounded-2xl text-xs font-semibold bg-amber-500 text-white hover:opacity-90 active:scale-95 transition shadow-sm flex items-center justify-center gap-1.5">
+                <span>⏱ Skróć sesję do ${conflict.minutesLeft} min i startuj</span>
+              </button>
+              <button type="button" id="pipConflictFullBtn"
+                class="w-full py-2 px-3 rounded-2xl text-xs font-medium ${isDark ? 'bg-[#2C2C2E] text-zinc-200 hover:bg-[#3C3C3E]' : 'bg-black/5 text-[#1D1D1F] hover:bg-black/10'} active:scale-95 transition">
+                Startuj pełną sesję (${timer.plannedMinutes} min)
+              </button>
+              <button type="button" id="pipConflictCancelBtn"
+                class="w-full py-1 text-center text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
+                Nie, anuluj
+              </button>
+            </div>
+          </div>
+        `;
+
+        const sBtn = doc.getElementById('pipConflictShortenBtn');
+        if (sBtn) sBtn.onclick = () => proceedPomodoroConflict('SHORTEN');
+        const fBtn = doc.getElementById('pipConflictFullBtn');
+        if (fBtn) fBtn.onclick = () => proceedPomodoroConflict('FULL');
+        const cBtn = doc.getElementById('pipConflictCancelBtn');
+        if (cBtn) cBtn.onclick = () => cancelPomodoroConflict();
+        const xBtn = doc.getElementById('pipConflictCloseBtn');
+        if (xBtn) xBtn.onclick = () => cancelPomodoroConflict();
+        return;
+      }
+
+      // =======================================================================
+      // WIDOK 3: CZEKAM NA KOGOŚ (IN-WINDOW WAITING MODAL DLA ZADANIA)
       // =======================================================================
       if (pipState.view === 'WAITING_MODAL') {
         const taskToWait = activeTask || db.tasks.find(t => t.id === timer.taskId);
@@ -3357,30 +3603,30 @@
         const defaultPersonId = taskToWait ? (taskToWait.requesterPersonId || taskToWait.personId) : (db.people[0] && db.people[0].id);
 
         doc.body.innerHTML = `
-          <div class="space-y-3 flex-1 flex flex-col min-h-0 text-[#1D1D1F] dark:text-[#F5F5F7] overflow-y-auto pr-1">
+          <div class="space-y-3 flex-1 flex flex-col min-h-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'} overflow-y-auto pr-1">
             <div class="flex items-center justify-between pb-2 border-b ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'}">
               <div class="flex items-center font-mono text-xs font-semibold select-none">
                 <span style="color: ${db.logoAccentColor || '#10B981'}" class="mr-1 font-bold">&gt;</span>
-                <span class="text-[#1D1D1F] dark:text-white">fokus</span>
+                <span class="${isDark ? 'text-white' : 'text-[#1D1D1F]'} font-bold">fokus</span>
                 <span class="w-1.5 h-3 ml-1 inline-block cursor-blink transition-colors" style="background-color: ${db.logoAccentColor || '#10B981'}"></span>
-                <span class="text-zinc-400 font-sans font-normal ml-2">· Czekam na kogoś</span>
+                <span class="${isDark ? 'text-zinc-400' : 'text-zinc-500'} font-sans font-normal ml-2">· Czekam na kogoś</span>
               </div>
-              <button type="button" id="pipCancelWaitingBtn" class="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">
+              <button type="button" id="pipCancelWaitingBtn" class="text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
                 ← Anuluj
               </button>
             </div>
 
             <div class="space-y-1">
-              <div class="text-[10px] uppercase font-mono tracking-wider text-zinc-400">Blokada zadania</div>
-              <div class="text-xs font-semibold truncate" title="${escapeHtml(taskTitle)}">${escapeHtml(taskTitle)}</div>
+              <div class="text-[10px] uppercase font-mono tracking-wider ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">Blokada zadania</div>
+              <div class="text-xs font-semibold truncate ${isDark ? 'text-white' : 'text-[#1D1D1F]'}" title="${escapeHtml(taskTitle)}">${escapeHtml(taskTitle)}</div>
             </div>
 
-            <div class="p-3.5 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60' : 'bg-white shadow-sm'} space-y-3">
+            <div class="p-3.5 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60 border border-white/10' : 'bg-white border border-black/5 shadow-sm'} space-y-3">
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">Na kogo czekasz?</label>
-                <select id="pipWfPersonSelect" class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white' : 'bg-[#F5F5F7] border-black/10 text-[#1D1D1F]'} focus:outline-none">
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Na kogo czekasz?</label>
+                <select id="pipWfPersonSelect" class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
                   ${db.people.map(p => `
-                    <option value="${p.id}" ${p.id === defaultPersonId ? 'selected' : ''}>
+                    <option value="${p.id}" ${p.id === defaultPersonId ? 'selected' : ''} class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">
                       ${escapeHtml(p.canonicalName)}${p.roleOrDept ? ` (${escapeHtml(p.roleOrDept)})` : ''}
                     </option>
                   `).join('')}
@@ -3388,15 +3634,15 @@
               </div>
 
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">Czego brakuje? (Notatka / Powód)</label>
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Czego brakuje? (Notatka / Powód)</label>
                 <input type="text" id="pipWfReasonInput" placeholder="np. Czekam na zestawienie od logistyki..."
-                  class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white' : 'bg-[#F5F5F7] border-black/10 text-[#1D1D1F]'} focus:outline-none" />
+                  class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white placeholder-zinc-500' : 'bg-white border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} focus:outline-none" />
               </div>
 
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">Termin przypomnienia (Follow-up)</label>
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Termin przypomnienia (Follow-up)</label>
                 <input type="date" id="pipWfFollowUpInput"
-                  class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white' : 'bg-[#F5F5F7] border-black/10 text-[#1D1D1F]'} font-mono focus:outline-none" />
+                  class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} font-mono focus:outline-none" />
               </div>
             </div>
 
@@ -3405,7 +3651,7 @@
                 <span>⏳</span>
                 <span>Przenieś do „Czekam na” i zwolnij slot</span>
               </button>
-              <button type="button" id="pipCancelWaitingBtn2" class="w-full py-1.5 rounded-2xl text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition">
+              <button type="button" id="pipCancelWaitingBtn2" class="w-full py-1.5 rounded-2xl text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
                 Anuluj
               </button>
             </div>
@@ -3441,44 +3687,44 @@
       // =======================================================================
       if (pipState.view === 'NEW_TASK') {
         doc.body.innerHTML = `
-          <div class="space-y-3 flex-1 flex flex-col min-h-0 text-[#1D1D1F] dark:text-[#F5F5F7] overflow-y-auto pr-1">
+          <div class="space-y-3 flex-1 flex flex-col min-h-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'} overflow-y-auto pr-1">
             <!-- Pasek górny -->
-            <div class="flex items-center justify-between pb-2 border-b ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'} sticky top-0 bg-[#F5F5F7] dark:bg-[#1C1C1E] z-10">
+            <div class="flex items-center justify-between pb-2 border-b ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'} sticky top-0 ${isDark ? 'bg-[#1C1C1E]' : 'bg-[#F5F5F7]'} z-10">
               <div class="flex items-center font-mono text-xs font-semibold select-none">
                 <span style="color: ${db.logoAccentColor || '#10B981'}" class="mr-1 font-bold">&gt;</span>
-                <span class="text-[#1D1D1F] dark:text-white">fokus</span>
+                <span class="${isDark ? 'text-white' : 'text-[#1D1D1F]'} font-bold">fokus</span>
                 <span class="w-1.5 h-3 ml-1 inline-block cursor-blink transition-colors" style="background-color: ${db.logoAccentColor || '#10B981'}"></span>
-                <span class="text-zinc-400 font-sans font-normal ml-2">· Nowe zadanie</span>
+                <span class="${isDark ? 'text-zinc-400' : 'text-zinc-500'} font-sans font-normal ml-2">· Nowe zadanie</span>
               </div>
-              <button type="button" id="pipNtBackBtn" class="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">
+              <button type="button" id="pipNtBackBtn" class="text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
                 ← Anuluj
               </button>
             </div>
 
             <!-- 1. Co jest do zrobienia? -->
             <div class="space-y-1">
-              <label class="block text-[11px] text-zinc-400 font-medium">1. Co jest do zrobienia? (Rezultat) · <span class="font-normal text-zinc-400">Enter = zapis</span></label>
+              <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium">1. Co jest do zrobienia? (Rezultat) · <span class="font-normal ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">Enter = zapis</span></label>
               <input type="text" id="pipQuickTaskInput" placeholder="np. Walidacja wag opakowań w Business Central"
-                class="w-full text-xs font-medium px-3 py-2 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                class="w-full text-xs font-medium px-3 py-2 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white placeholder-zinc-500' : 'bg-white border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} focus:outline-none focus:ring-1 focus:ring-blue-500" />
             </div>
 
             <!-- 2. Dla kogo + Kategoria -->
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">2. Dla kogo?</label>
-                <select id="pipNtPersonId" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none">
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">2. Dla kogo?</label>
+                <select id="pipNtPersonId" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
                   ${db.people.map(p => `
-                    <option value="${p.id}">
+                    <option value="${p.id}" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">
                       ${escapeHtml(p.canonicalName)}${p.roleOrDept ? ` (${escapeHtml(p.roleOrDept)})` : ''}
                     </option>
                   `).join('')}
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">Kategoria</label>
-                <select id="pipNtCategoryId" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none">
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Kategoria</label>
+                <select id="pipNtCategoryId" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
                   ${db.categories.map(c => `
-                    <option value="${c.id}">${escapeHtml(c.name)}</option>
+                    <option value="${c.id}" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">${escapeHtml(c.name)}</option>
                   `).join('')}
                 </select>
               </div>
@@ -3487,25 +3733,25 @@
             <!-- 3. Pilność + Termin + Ważność -->
             <div class="grid grid-cols-3 gap-2">
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">3. Pilność</label>
-                <select id="pipNtUrgencyTag" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none">
-                  <option value="ASAP">● ASAP</option>
-                  <option value="HIGH">● Wysoka</option>
-                  <option value="NORMAL" selected>● Standard</option>
-                  <option value="LAST">○ Last</option>
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">3. Pilność</label>
+                <select id="pipNtUrgencyTag" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
+                  <option value="ASAP" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">● ASAP</option>
+                  <option value="HIGH" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">● Wysoka</option>
+                  <option value="NORMAL" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">● Standard</option>
+                  <option value="LAST" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">○ Last</option>
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">Deadline</label>
-                <input type="date" id="pipNtDueDate" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} font-mono focus:outline-none" />
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Deadline</label>
+                <input type="date" id="pipNtDueDate" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} font-mono focus:outline-none" />
               </div>
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">4. Ważność</label>
-                <select id="pipNtImportance" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none">
-                  <option value="CRITICAL">Krytyczne</option>
-                  <option value="HIGH" selected>Ważne</option>
-                  <option value="NORMAL">Standard</option>
-                  <option value="LOW">Niskie</option>
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">4. Ważność</label>
+                <select id="pipNtImportance" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
+                  <option value="CRITICAL" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Krytyczne</option>
+                  <option value="HIGH" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Ważne</option>
+                  <option value="NORMAL" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Standard</option>
+                  <option value="LOW" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Niskie</option>
                 </select>
               </div>
             </div>
@@ -3513,30 +3759,30 @@
             <!-- 4. Estymacja + Cykliczność -->
             <div class="grid grid-cols-2 gap-2 items-center">
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">Estymacja</label>
-                <select id="pipNtEstPreset" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none">
-                  <option value="15">15 min</option>
-                  <option value="25" selected>25 min</option>
-                  <option value="30">30 min</option>
-                  <option value="45">45 min</option>
-                  <option value="60">60 min (1h)</option>
-                  <option value="90">90 min (1.5h)</option>
-                  <option value="120">120 min (2h)</option>
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Estymacja</label>
+                <select id="pipNtEstPreset" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
+                  <option value="15" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">15 min</option>
+                  <option value="25" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">25 min</option>
+                  <option value="30" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">30 min</option>
+                  <option value="45" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">45 min</option>
+                  <option value="60" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">60 min (1h)</option>
+                  <option value="90" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">90 min (1.5h)</option>
+                  <option value="120" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">120 min (2h)</option>
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] text-zinc-400 font-medium mb-1">Cykliczność (SOP)</label>
-                <select id="pipNtRecurrence" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none">
-                  <option value="NONE" selected>Jednorazowe</option>
-                  <option value="WEEKLY">Co tydzień</option>
-                  <option value="MONTHLY">Co miesiąc</option>
-                  <option value="QUARTERLY">Co kwartał</option>
+                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Cykliczność (SOP)</label>
+                <select id="pipNtRecurrence" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
+                  <option value="NONE" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Jednorazowe</option>
+                  <option value="WEEKLY" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Co tydzień</option>
+                  <option value="MONTHLY" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Co miesiąc</option>
+                  <option value="QUARTERLY" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Co kwartał</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label class="flex items-center gap-2 text-xs cursor-pointer select-none text-zinc-700 dark:text-zinc-200">
+              <label class="flex items-center gap-2 text-xs cursor-pointer select-none ${isDark ? 'text-zinc-200' : 'text-zinc-700'}">
                 <input type="checkbox" id="pipNtInMyDay" ${getMyDayTasks().length < 6 ? 'checked' : ''} class="w-4 h-4 rounded accent-zinc-900 dark:accent-white" />
                 <span>Dodaj do „Mój Dzień” (max 6)</span>
               </label>
@@ -3550,20 +3796,20 @@
               </label>
               <div id="pipNtWaitingDetails" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-2">
                 <div>
-                  <label class="block text-[10px] text-amber-700 dark:text-amber-300 font-medium mb-0.5">Na kogo czekasz?</label>
+                  <label class="block text-[10px] ${isDark ? 'text-amber-300' : 'text-amber-700'} font-medium mb-0.5">Na kogo czekasz?</label>
                   <select id="pipNtWaitingPersonId" class="w-full text-xs py-1.5 px-2 rounded-lg border border-amber-500/30 ${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'} focus:outline-none">
                     ${db.people.map(p => `
-                      <option value="${p.id}">${escapeHtml(p.canonicalName)}${p.roleOrDept ? ` (${escapeHtml(p.roleOrDept)})` : ''}</option>
+                      <option value="${p.id}" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">${escapeHtml(p.canonicalName)}${p.roleOrDept ? ` (${escapeHtml(p.roleOrDept)})` : ''}</option>
                     `).join('')}
                   </select>
                 </div>
                 <div>
-                  <label class="block text-[10px] text-amber-700 dark:text-amber-300 font-medium mb-0.5">Czego brakuje? (Notatka)</label>
+                  <label class="block text-[10px] ${isDark ? 'text-amber-300' : 'text-amber-700'} font-medium mb-0.5">Czego brakuje? (Notatka)</label>
                   <input type="text" id="pipNtWaitingReason" placeholder="np. Czekam na zestawienie"
-                    class="w-full text-xs py-1.5 px-2 rounded-lg border border-amber-500/30 ${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'} focus:outline-none" />
+                    class="w-full text-xs py-1.5 px-2 rounded-lg border border-amber-500/30 ${isDark ? 'bg-[#1C1C1E] text-white placeholder-zinc-500' : 'bg-white text-[#1D1D1F] placeholder-zinc-400'} focus:outline-none" />
                 </div>
                 <div>
-                  <label class="block text-[10px] text-amber-700 dark:text-amber-300 font-medium mb-0.5">Termin przypomnienia (Follow-up)</label>
+                  <label class="block text-[10px] ${isDark ? 'text-amber-300' : 'text-amber-700'} font-medium mb-0.5">Termin przypomnienia (Follow-up)</label>
                   <input type="date" id="pipNtWaitingFollowUp"
                     class="w-full text-xs py-1.5 px-2 rounded-lg border border-amber-500/30 ${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'} font-mono focus:outline-none" />
                 </div>
@@ -3572,24 +3818,24 @@
 
             <!-- 5. Kroki milowe -->
             <div class="space-y-1 pt-1 border-t ${isDark ? 'border-white/5' : 'border-black/5'}">
-              <div class="flex items-center justify-between text-[11px] text-zinc-400 font-medium">
+              <div class="flex items-center justify-between text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'} font-medium">
                 <span>5. Kroki milowe (po 1 w linii)</span>
                 <span class="text-[10px] font-mono">+ zrobione, - do zrobienia</span>
               </div>
               <textarea id="pipNtMilestonesText" rows="3" placeholder="+ Krok 1 ukończony&#10;- Krok 2 do zrobienia&#10;- Krok 3 do zrobienia"
-                class="w-full text-xs px-3 py-2 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} font-mono focus:outline-none leading-relaxed"></textarea>
+                class="w-full text-xs px-3 py-2 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white placeholder-zinc-500' : 'bg-white border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} font-mono focus:outline-none leading-relaxed"></textarea>
             </div>
 
             <!-- 6. Kontekst i Notatki -->
             <div class="space-y-1">
-              <label class="block text-[11px] text-zinc-400 font-medium">6. Kontekst i Notatki robocze</label>
+              <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium">6. Kontekst i Notatki robocze</label>
               <textarea id="pipNtNotes" rows="2" placeholder="Ścieżka do pliku, linki, założenia..."
-                class="w-full text-xs px-3 py-2 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none leading-relaxed"></textarea>
+                class="w-full text-xs px-3 py-2 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white placeholder-zinc-500' : 'bg-white border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} focus:outline-none leading-relaxed"></textarea>
             </div>
 
             <!-- Przyciski akcji na dole formularza -->
-            <div class="flex items-center justify-between gap-2 pt-2 pb-1 sticky bottom-0 bg-[#F5F5F7] dark:bg-[#1C1C1E]">
-              <button type="button" id="pipNtCancelBtn" class="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">
+            <div class="flex items-center justify-between gap-2 pt-2 pb-1 sticky bottom-0 ${isDark ? 'bg-[#1C1C1E]' : 'bg-[#F5F5F7]'}">
+              <button type="button" id="pipNtCancelBtn" class="px-4 py-2 rounded-xl text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
                 Anuluj
               </button>
               <button type="button" id="pipSubmitQuickTaskBtn" class="flex-1 py-2 px-4 rounded-xl text-xs font-semibold bg-emerald-500 text-white hover:opacity-90 active:scale-95 transition shadow-sm flex items-center justify-center gap-1.5">
@@ -3685,15 +3931,17 @@
       const doneCount = milestones.filter(m => m.isDone).length;
       const displayStr = timer.isOvertime ? `+${formatClock(timer.overtimeSeconds)}` : formatClock(timer.remainingSeconds);
       const hasProgress = timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
+      const sessionTask = (hasProgress && timer.taskId) ? db.tasks.find(x => x.id === timer.taskId) : null;
+      const isViewingDifferentTask = sessionTask && activeTaskId && (sessionTask.id !== activeTaskId);
       const notes = activeTask ? (activeTask.notesAndContext || activeTask.contextNotes || '').trim() : '';
 
       doc.body.innerHTML = `
-        <div class="space-y-3 flex-1 flex flex-col min-h-0 text-[#1D1D1F] dark:text-[#F5F5F7]">
+        <div class="space-y-3 flex-1 flex flex-col min-h-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}">
           <!-- Pasek górny: logo, status i przycisk nowego zadania -->
           <div class="flex items-center justify-between pb-2 border-b ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'}">
             <div class="flex items-center font-mono text-sm font-bold select-none">
               <span style="color: ${db.logoAccentColor || '#10B981'}" class="mr-1 font-bold">&gt;</span>
-              <span class="text-[#1D1D1F] dark:text-white">fokus</span>
+              <span class="${isDark ? 'text-white' : 'text-[#1D1D1F]'} font-bold">fokus</span>
               <span class="w-1.5 h-3.5 ml-1 inline-block cursor-blink transition-colors" style="background-color: ${db.logoAccentColor || '#10B981'}"></span>
             </div>
             <div class="flex items-center gap-2">
@@ -3704,33 +3952,89 @@
               }" class="flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-full cursor-pointer hover:opacity-80 active:scale-95 transition ${
                 timer.isOvertime
                   ? 'bg-emerald-500/10 text-emerald-500 font-semibold animate-pulse'
-                  : (timer.running ? 'bg-blue-500/10 text-blue-500' : 'bg-black/5 dark:bg-white/10 text-zinc-400')
+                  : (timer.running ? 'bg-blue-500/10 text-blue-500' : (isDark ? 'bg-white/10 text-zinc-400' : 'bg-black/5 text-zinc-600'))
               }">
                 <span class="w-1.5 h-1.5 rounded-full shrink-0 ${
-                  timer.isOvertime ? 'bg-emerald-500' : (timer.running ? 'bg-blue-500' : 'bg-zinc-400')
+                  timer.isOvertime ? 'bg-emerald-500' : (timer.running ? 'bg-blue-500' : (isDark ? 'bg-zinc-400' : 'bg-zinc-500'))
                 }"></span>
                 <span>${timer.isOvertime ? 'OVERTIME' : (timer.running ? 'W SKUPIENIU' : 'GOTOWY')}</span>
               </button>
               <button type="button" id="pipToggleQuickAddBtn" title="Dodaj nowe zadanie ze wszystkimi parametrami"
-                class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-black/5 dark:bg-white/10 text-zinc-600 dark:text-zinc-300 hover:bg-black/10 dark:hover:bg-white/20 transition">
+                class="px-2 py-0.5 rounded-full text-[11px] font-medium ${isDark ? 'bg-white/10 text-zinc-300 hover:bg-white/20' : 'bg-black/5 text-zinc-700 hover:bg-black/10'} transition">
                 ＋ Zadanie
               </button>
             </div>
           </div>
 
-          <!-- Przełącznik zadania (Lista rozwijana z zadań na dziś) -->
-          <div class="space-y-1">
-            <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
-              <span>Zadanie (${myDayTasks.length}/6 w Mój Dzień)</span>
-              ${person ? `<span class="truncate max-w-[130px] font-sans font-normal text-zinc-400">${escapeHtml(person.canonicalName)}</span>` : ''}
+          <!-- Karta Zegara i Kontroli Sesji (Bezpośrednio pod logo) -->
+          <div class="py-2.5 px-3.5 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60 border border-white/10' : 'bg-white border border-black/5 shadow-sm'} flex flex-col gap-2 relative">
+            <div class="flex items-center justify-between gap-2">
+              <div class="relative">
+                <button type="button" id="pipTimerTriggerBtn" ${timer.running ? 'disabled' : ''}
+                  class="flex items-center gap-1.5 px-2 py-1 rounded-xl ${isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'} transition cursor-pointer disabled:cursor-default disabled:hover:bg-transparent select-none"
+                  title="${timer.running ? 'Stoper w toku' : 'Kliknij stoper, aby wybrać czas (15, 25, 45, 60, 90) lub wpisać inny'}">
+                  <span id="pipClockDisplay" class="font-mono text-3xl font-bold tracking-tight ${timer.isOvertime ? 'text-emerald-500 animate-pulse' : (isDark ? 'text-white' : 'text-[#1D1D1F]')}">
+                    ${displayStr}
+                  </span>
+                  <span id="pipTimerChevron" class="text-xs ${isDark ? 'text-zinc-500' : 'text-zinc-400'} font-sans ${timer.running ? 'hidden' : ''}">▾</span>
+                </button>
+
+                <!-- Menu rozwijane opcji stopera: 15, 25, 45, 60, 90 min + Inny czas -->
+                <div id="pipPomodoroDropdown"
+                  class="${pipState.timerMenuOpen && !timer.running ? '' : 'hidden'} absolute left-0 top-full mt-1.5 z-40 min-w-[190px] p-2 rounded-2xl ${isDark ? 'bg-[#252528] border border-white/10 shadow-2xl' : 'bg-white border border-black/10 shadow-xl'} space-y-1">
+                  <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">
+                    Czas sesji
+                  </div>
+                  ${[15, 25, 45, 60, 90].map(m => `
+                    <button type="button" class="pip-preset-choice-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition ${
+                      timer.plannedMinutes === m
+                        ? (isDark ? 'font-semibold text-emerald-400 bg-emerald-500/10' : 'font-semibold text-emerald-600 bg-emerald-50')
+                        : (isDark ? 'text-zinc-200 hover:bg-white/5' : 'text-[#1D1D1F] hover:bg-black/5')
+                    }" data-minutes="${m}">
+                      <span>⏱ ${m} min</span>
+                      ${timer.plannedMinutes === m ? '<span class="text-xs font-bold">✓</span>' : ''}
+                    </button>
+                  `).join('')}
+                  <div class="h-px ${isDark ? 'bg-white/10' : 'bg-black/5'} my-1"></div>
+                  <button type="button" id="pipCustomTimerBtn"
+                    class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs transition ${
+                      ![15, 25, 45, 60, 90].includes(timer.plannedMinutes)
+                        ? (isDark ? 'font-semibold text-emerald-400 bg-emerald-500/10' : 'font-semibold text-emerald-600 bg-emerald-50')
+                        : (isDark ? 'text-zinc-200 hover:bg-white/5' : 'text-[#1D1D1F] hover:bg-black/5')
+                    }">
+                    <span>✏️ Inny czas...</span>
+                    ${![15, 25, 45, 60, 90].includes(timer.plannedMinutes) ? `<span class="text-[11px] font-mono font-semibold">(${timer.plannedMinutes}m)</span>` : ''}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Przyciski akcji stopera -->
+              <div class="flex items-center gap-1">
+                <button type="button" id="pipStartBtn" class="px-3.5 py-1.5 rounded-full text-xs font-semibold ${isDark ? 'bg-white text-[#1D1D1F] hover:bg-zinc-200' : 'bg-[#1D1D1F] text-white hover:bg-black/80'} shadow-sm active:scale-95 transition">
+                  ${timer.running ? 'Pauza' : 'Start'}
+                </button>
+                <button type="button" id="pipAdjustBtn" title="Skoryguj czas sesji" class="px-2.5 py-1.5 rounded-full text-xs font-semibold ${isDark ? 'bg-white/10 text-zinc-200 hover:bg-white/20' : 'bg-black/5 text-zinc-700 hover:bg-black/10'} transition ${hasProgress ? '' : 'hidden'}">
+                  ⏱ Skoryguj
+                </button>
+                <button type="button" id="pipFinishBtn" class="px-2.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-white hover:opacity-90 shadow-sm transition ${hasProgress ? '' : 'hidden'}">
+                  ✓ Zapisz
+                </button>
+              </div>
             </div>
-            <select id="pipTaskSelect" class="w-full text-xs font-semibold py-1.5 px-2.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F]'} focus:outline-none focus:ring-1 focus:ring-blue-500 truncate cursor-pointer">
-              ${myDayTasks.length === 0 ? '<option value="">(Brak zadań w Mój Dzień)</option>' : myDayTasks.map((t, idx) => `
-                <option value="${t.id}" ${t.id === activeTaskId ? 'selected' : ''}>
-                  #${idx + 1}${idx === 0 ? ' 🐸' : ''} ${escapeHtml(t.title)} (${t.estimatedMinutes || 25}m)
-                </option>
-              `).join('')}
-            </select>
+
+            <!-- Informacja, gdy przeglądamy inne zadanie, a stoper płynie dla zadania X -->
+            ${isViewingDifferentTask && sessionTask ? `
+              <div class="pt-1.5 border-t ${isDark ? 'border-white/10' : 'border-black/5'} flex items-center justify-between gap-1.5 text-[11px] text-amber-500">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="animate-pulse font-mono">⏱</span>
+                  <span class="truncate">Zegar płynie dla: <strong class="font-semibold text-amber-600 dark:text-amber-400">${escapeHtml(sessionTask.title)}</strong></span>
+                </div>
+                <button type="button" id="pipJumpToSessionTaskBtn" title="Przełącz widok na zadanie, dla którego trwa sesja"
+                  class="text-[10px] uppercase font-mono px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 font-semibold shrink-0 transition">
+                  Wróć
+                </button>
+              </div>
+            ` : ''}
           </div>
 
           <!-- Powiadomienie informacyjne / toast w PiP -->
@@ -3741,73 +4045,31 @@
             </div>
           ` : ''}
 
-          <!-- Karta Zegara i Kontroli Sesji (Zegar rozwija menu wyboru czasu dokładnie jak w aplikacji) -->
-          <div class="py-2.5 px-3.5 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60' : 'bg-white shadow-sm'} flex flex-col gap-2 relative">
-            <div class="flex items-center justify-between gap-2">
-              <div class="relative">
-                <button type="button" id="pipTimerTriggerBtn" ${timer.running ? 'disabled' : ''}
-                  class="flex items-center gap-1.5 px-2 py-1 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer disabled:cursor-default disabled:hover:bg-transparent select-none"
-                  title="${timer.running ? 'Stoper w toku' : 'Kliknij stoper, aby wybrać czas (15, 25, 45, 60, 90) lub wpisać inny'}">
-                  <span id="pipClockDisplay" class="font-mono text-3xl font-bold tracking-tight ${timer.isOvertime ? 'text-emerald-500 animate-pulse' : ''}">
-                    ${displayStr}
-                  </span>
-                  <span id="pipTimerChevron" class="text-xs text-zinc-400 dark:text-zinc-500 font-sans ${timer.running ? 'hidden' : ''}">▾</span>
-                </button>
-
-                <!-- Menu rozwijane opcji stopera: 15, 25, 45, 60, 90 min + Inny czas -->
-                <div id="pipPomodoroDropdown"
-                  class="${pipState.timerMenuOpen && !timer.running ? '' : 'hidden'} absolute left-0 top-full mt-1.5 z-40 min-w-[190px] p-2 rounded-2xl ${isDark ? 'bg-[#252528] border border-white/10 shadow-2xl' : 'bg-white border border-black/10 shadow-xl'} space-y-1">
-                  <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Czas sesji
-                  </div>
-                  ${[15, 25, 45, 60, 90].map(m => `
-                    <button type="button" class="pip-preset-choice-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition ${
-                      timer.plannedMinutes === m
-                        ? (isDark ? 'font-semibold text-emerald-400 bg-emerald-500/10' : 'font-semibold text-emerald-600 bg-emerald-500/10')
-                        : (isDark ? 'text-zinc-200 hover:bg-white/5' : 'text-zinc-700 hover:bg-black/5')
-                    }" data-minutes="${m}">
-                      <span>⏱ ${m} min</span>
-                      ${timer.plannedMinutes === m ? '<span class="text-xs font-bold">✓</span>' : ''}
-                    </button>
-                  `).join('')}
-                  <div class="h-px ${isDark ? 'bg-white/10' : 'bg-black/5'} my-1"></div>
-                  <button type="button" id="pipCustomTimerBtn"
-                    class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs transition ${
-                      ![15, 25, 45, 60, 90].includes(timer.plannedMinutes)
-                        ? (isDark ? 'font-semibold text-emerald-400 bg-emerald-500/10' : 'font-semibold text-emerald-600 bg-emerald-500/10')
-                        : (isDark ? 'text-zinc-200 hover:bg-white/5' : 'text-zinc-700 hover:bg-black/5')
-                    }">
-                    <span>✏️ Inny czas...</span>
-                    ${![15, 25, 45, 60, 90].includes(timer.plannedMinutes) ? `<span class="text-[11px] font-mono font-semibold">(${timer.plannedMinutes}m)</span>` : ''}
-                  </button>
-                </div>
-              </div>
-
-              <!-- Przyciski akcji stopera -->
-              <div class="flex items-center gap-1">
-                <button type="button" id="pipStartBtn" class="px-3.5 py-1.5 rounded-full text-xs font-semibold ${isDark ? 'bg-white text-black' : 'bg-[#1D1D1F] text-white'} hover:opacity-90 active:scale-95 transition">
-                  ${timer.running ? 'Pauza' : 'Start'}
-                </button>
-                <button type="button" id="pipAdjustBtn" title="Skoryguj czas sesji" class="px-2.5 py-1.5 rounded-full text-xs font-semibold bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-zinc-200 hover:opacity-90 transition ${hasProgress ? '' : 'hidden'}">
-                  ⏱ Skoryguj
-                </button>
-                <button type="button" id="pipFinishBtn" class="px-2.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-white hover:opacity-90 transition ${hasProgress ? '' : 'hidden'}">
-                  ✓ Zapisz
-                </button>
-              </div>
+          <!-- Przełącznik zadania (Lista rozwijana z zadań na dziś - poniżej zegara) -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[10px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'} uppercase tracking-wider">
+              <span>Zadanie (${myDayTasks.length}/6 w Mój Dzień)</span>
+              ${person ? `<span class="truncate max-w-[130px] font-sans font-normal ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">${escapeHtml(person.canonicalName)}</span>` : ''}
             </div>
+            <select id="pipTaskSelect" class="w-full text-xs font-semibold py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none focus:ring-1 focus:ring-blue-500 truncate cursor-pointer">
+              ${myDayTasks.length === 0 ? `<option value="" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">(Brak zadań w Mój Dzień)</option>` : myDayTasks.map((t, idx) => `
+                <option value="${t.id}" ${t.id === activeTaskId ? 'selected' : ''} class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">
+                  #${idx + 1}${idx === 0 ? ' 🐸' : ''} ${escapeHtml(t.title)} (${t.estimatedMinutes || 25}m)
+                </option>
+              `).join('')}
+            </select>
           </div>
 
           <!-- Pasek akcji zadania: Ukończ zadanie oraz Czekam na kogoś -->
           ${activeTask ? `
             <div class="grid grid-cols-2 gap-2 pt-0.5">
               <button type="button" id="pipCompleteTaskBtn" title="Oznacz zadanie jako ukończone"
-                class="py-1.5 px-3 rounded-xl text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 active:scale-95 transition flex items-center justify-center gap-1.5 border border-emerald-500/30">
+                class="py-1.5 px-3 rounded-xl text-xs font-medium ${isDark ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200 shadow-sm'} active:scale-95 transition flex items-center justify-center gap-1.5 border">
                 <span>✓</span>
                 <span>Ukończ zadanie</span>
               </button>
               <button type="button" id="pipWaitingForBtn" title="Przełącz w stan oczekiwania na kogoś"
-                class="py-1.5 px-3 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25 active:scale-95 transition flex items-center justify-center gap-1.5 border border-amber-500/30">
+                class="py-1.5 px-3 rounded-xl text-xs font-medium ${isDark ? 'bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 border-amber-500/30' : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200 shadow-sm'} active:scale-95 transition flex items-center justify-center gap-1.5 border">
                 <span>⏳</span>
                 <span>Czekam na kogoś</span>
               </button>
@@ -3821,16 +4083,16 @@
                 <button type="button" id="pipTabStepsBtn"
                   class="text-[11px] font-semibold pb-0.5 transition ${
                     pipState.activeTab === 'STEPS'
-                      ? 'border-b-2 border-emerald-500 text-emerald-500'
-                      : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                      ? 'border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                      : (isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800')
                   }">
                   ✓ Kroki (${doneCount}/${milestones.length})
                 </button>
                 <button type="button" id="pipTabDescBtn"
                   class="text-[11px] font-semibold pb-0.5 transition ${
                     pipState.activeTab === 'DESC'
-                      ? 'border-b-2 border-emerald-500 text-emerald-500'
-                      : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                      ? 'border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                      : (isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800')
                   }">
                   📝 Opis zadania
                 </button>
@@ -3839,38 +4101,69 @@
 
             <!-- Zawartość zakładki 1: Kroki milowe -->
             ${pipState.activeTab === 'STEPS' ? `
-              <div id="pipMilestonesList" class="flex-1 min-h-0 overflow-y-auto space-y-1.5 pt-2 pr-1">
+              <div id="pipMilestonesList" class="flex-1 min-h-0 overflow-y-auto space-y-1 pt-1.5 pr-1">
                 ${milestones.length === 0 ? `
-                  <div class="text-center py-6 text-xs text-zinc-400">
+                  <div class="text-center py-5 text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">
                     Brak kroków milowych dla tego zadania.
                   </div>
-                ` : milestones.map(m => `
-                  <div data-m-id="${m.id}" class="pip-milestone-row group flex items-center gap-2.5 py-1.5 px-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer transition">
-                    <span class="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] shrink-0 ${
-                      m.isDone
-                        ? (isDark ? 'bg-white border-white text-black font-bold' : 'bg-[#1D1D1F] border-[#1D1D1F] text-white font-bold')
-                        : 'border-zinc-400'
-                    }">
-                      ${m.isDone ? '✓' : ''}
-                    </span>
-                    <span class="text-xs truncate ${m.isDone ? 'line-through text-zinc-400 dark:text-zinc-500' : ''}">
-                      ${escapeHtml(m.title)}
-                    </span>
-                  </div>
-                `).join('')}
+                ` : milestones.map(m => {
+                  const isEditing = pipState.editingMilestoneId === m.id;
+                  if (isEditing) {
+                    return `
+                      <div class="flex items-center gap-1.5 p-1 rounded-xl ${isDark ? 'bg-white/10' : 'bg-black/5'}">
+                        <input type="text" id="pipInlineEditInput_${m.id}" value="${escapeHtml(m.title)}"
+                          class="pip-inline-edit-input flex-1 px-2 py-1 text-xs rounded-lg ${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F] shadow-sm'} border border-emerald-500 outline-none font-sans" />
+                        <button type="button" class="pip-save-m-btn px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-500 text-white hover:opacity-90 transition" data-m-id="${m.id}" title="Zapisz krok">✓</button>
+                        <button type="button" class="pip-cancel-m-btn px-2 py-1 rounded-lg text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition" title="Anuluj">✕</button>
+                      </div>
+                    `;
+                  }
+                  return `
+                    <div data-m-id="${m.id}" class="pip-milestone-row group flex items-center justify-between gap-1.5 py-1.5 px-2 rounded-xl ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'} transition">
+                      <div class="pip-milestone-toggle flex items-center gap-2 min-w-0 flex-1 cursor-pointer select-none" data-m-id="${m.id}">
+                        <span class="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] shrink-0 ${
+                          m.isDone
+                            ? (isDark ? 'bg-white border-white text-black font-bold' : 'bg-[#1D1D1F] border-[#1D1D1F] text-white font-bold')
+                            : (isDark ? 'border-zinc-500' : 'border-zinc-400')
+                        }">
+                          ${m.isDone ? '✓' : ''}
+                        </span>
+                        <span class="text-xs truncate ${
+                          m.isDone
+                            ? (isDark ? 'line-through text-zinc-500' : 'line-through text-zinc-400')
+                            : (isDark ? 'text-zinc-200' : 'text-[#1D1D1F]')
+                        }">
+                          ${escapeHtml(m.title)}
+                        </span>
+                      </div>
+                      <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0">
+                        <button type="button" class="pip-edit-m-btn p-1 ${isDark ? 'text-zinc-400 hover:text-emerald-400' : 'text-zinc-500 hover:text-emerald-600'} text-xs rounded transition" data-m-id="${m.id}" title="Edytuj treść">✏️</button>
+                        <button type="button" class="pip-del-m-btn p-1 ${isDark ? 'text-zinc-400 hover:text-rose-400' : 'text-zinc-500 hover:text-rose-600'} text-xs rounded transition" data-m-id="${m.id}" title="Usuń krok">✕</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
               </div>
+
+              ${activeTask ? `
+                <div class="pt-2 border-t ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'} flex items-center gap-1.5">
+                  <input type="text" id="pipNewMilestoneInput" placeholder="+ Dodaj kolejny krok (Enter)..."
+                    class="flex-1 px-2.5 py-1.5 text-xs rounded-xl ${isDark ? 'bg-[#252528] border border-white/10 text-white placeholder-zinc-500' : 'bg-white border border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} outline-none focus:border-emerald-500 transition" />
+                  <button type="button" id="pipAddMilestoneBtn"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold ${isDark ? 'bg-white/10 text-zinc-200 hover:bg-white/20' : 'bg-[#1D1D1F] text-white hover:opacity-90'} shadow-sm transition">
+                    Dodaj
+                  </button>
+                </div>
+              ` : ''}
             ` : `
-              <!-- Zawartość zakładki 2: Opis zadania -->
-              <div class="flex-1 min-h-0 overflow-y-auto pt-2 pr-1">
-                ${notes ? `
-                  <div class="p-3 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/40' : 'bg-white shadow-sm'} text-xs leading-relaxed whitespace-pre-wrap select-text text-zinc-700 dark:text-zinc-200">
-                    ${escapeHtml(notes)}
-                  </div>
-                ` : `
-                  <div class="text-center py-6 text-xs text-zinc-400">
-                    Brak dodatkowego opisu dla tego zadania.
-                  </div>
-                `}
+              <!-- Zawartość zakładki 2: Opis zadania (edytowalny z autozapisem) -->
+              <div class="flex-1 min-h-0 flex flex-col pt-1.5 pr-1">
+                <textarea id="pipTaskNotesInput" placeholder="Notatki robocze, założenia, linki, kontekst zadania..."
+                  class="w-full flex-1 p-2.5 rounded-2xl resize-none text-xs leading-relaxed ${isDark ? 'bg-[#252528] border border-white/10 text-zinc-200 placeholder-zinc-500 focus:border-emerald-500' : 'bg-white border border-black/10 text-[#1D1D1F] placeholder-zinc-400 focus:border-emerald-500 shadow-sm'} outline-none transition">${escapeHtml(notes || '')}</textarea>
+                <div class="flex items-center justify-between pt-1 px-1 text-[10px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">
+                  <span>Edytuj treść (autozapis)</span>
+                  <span id="pipNotesSavedIndicator"></span>
+                </div>
               </div>
             `}
           </div>
@@ -3963,7 +4256,18 @@
       const pipStartBtn = doc.getElementById('pipStartBtn');
       if (pipStartBtn && activeTask) {
         pipStartBtn.onclick = () => {
-          togglePomodoro(activeTask.id);
+          const hasWork = timer.running || timer.remainingSeconds < timer.plannedMinutes * 60 || timer.isOvertime;
+          const targetId = (hasWork && timer.taskId) ? timer.taskId : activeTask.id;
+          togglePomodoro(targetId);
+          renderPiPContent();
+        };
+      }
+
+      const pipJumpToSessionTaskBtn = doc.getElementById('pipJumpToSessionTaskBtn');
+      if (pipJumpToSessionTaskBtn && sessionTask) {
+        pipJumpToSessionTaskBtn.onclick = () => {
+          selectTaskForCard01(sessionTask.id);
+          pipLastTaskId = sessionTask.id;
           renderPiPContent();
         };
       }
@@ -3986,7 +4290,9 @@
             pipState.view = 'ADJUST';
             renderPiPContent();
           } else if (activeTask) {
-            togglePomodoro(activeTask.id);
+            const hasWork = timer.running || timer.remainingSeconds < timer.plannedMinutes * 60 || timer.isOvertime;
+            const targetId = (hasWork && timer.taskId) ? timer.taskId : activeTask.id;
+            togglePomodoro(targetId);
             renderPiPContent();
           }
         };
@@ -4037,12 +4343,14 @@
               overtimeMinutes: otMin,
               totalMinutes: totalMin,
               currentMinutes: totalMin,
-              startedAtIso
+              startedAtIso,
+              taskId: timer.taskId
             };
             pipState.view = 'ADJUST';
             renderPiPContent();
           } else {
             savePomodoroSessionDirect(totalMin, timer.plannedMinutes, otMin, startedAtIso);
+            const savedT = db.tasks.find(x => x.id === timer.taskId);
             showPiPNotice(`Zapisano sesję (${totalMin} min)`);
             renderPiPContent();
           }
@@ -4056,21 +4364,9 @@
           const newId = pipTaskSelect.value;
           if (!newId || newId === activeTaskId) return;
 
-          const hasWork = timer.running || timer.remainingSeconds < timer.plannedMinutes * 60 || timer.isOvertime;
-          if (hasWork && timer.taskId && timer.taskId !== newId) {
-            const saveOld = confirm('Trwa sesja Pomodoro dla obecnego zadania. Czy chcesz zapisać zmierzony czas przed zmianą zadania?');
-            if (saveOld) {
-              const elapsedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-              const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
-              const otMin = Math.round(timer.overtimeSeconds / 60);
-              const totalMin = timer.isOvertime ? (timer.plannedMinutes + otMin) : elapsedMin;
-              savePomodoroSessionDirect(totalMin, timer.plannedMinutes, otMin, timer.sessionStartedAt || new Date().toISOString());
-            }
-          }
-
           selectTaskForCard01(newId);
-          timer.taskId = newId;
           pipLastTaskId = newId;
+          pipState.editingMilestoneId = null;
           renderPiPContent();
         };
       }
@@ -4110,16 +4406,124 @@
       }
 
       // Zaznaczanie kroków milowych
-      const rows = doc.querySelectorAll('.pip-milestone-row');
-      rows.forEach(r => {
-        r.onclick = () => {
-          const mId = r.getAttribute('data-m-id');
+      doc.querySelectorAll('.pip-milestone-toggle').forEach(el => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const mId = el.getAttribute('data-m-id');
           if (activeTask && mId) {
             toggleMilestone(activeTask.id, mId);
             renderPiPContent();
           }
         };
       });
+
+      // Rozpoczęcie edycji kroku milowego inline
+      doc.querySelectorAll('.pip-edit-m-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const mId = btn.getAttribute('data-m-id');
+          pipState.editingMilestoneId = mId;
+          renderPiPContent();
+          setTimeout(() => {
+            const inp = doc.getElementById('pipInlineEditInput_' + mId);
+            if (inp) {
+              inp.focus();
+              inp.select();
+            }
+          }, 30);
+        };
+      });
+
+      // Zapisanie edycji kroku milowego
+      doc.querySelectorAll('.pip-save-m-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const mId = btn.getAttribute('data-m-id');
+          const inp = doc.getElementById('pipInlineEditInput_' + mId);
+          if (activeTask && mId && inp) {
+            const val = inp.value.trim();
+            if (val) {
+              editMilestone(activeTask.id, mId, val);
+            }
+          }
+          pipState.editingMilestoneId = null;
+          renderPiPContent();
+        };
+      });
+
+      // Obsługa klawiszy Enter / Esc w polu edycji kroku milowego
+      doc.querySelectorAll('.pip-inline-edit-input').forEach(inp => {
+        inp.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const mId = inp.id.replace('pipInlineEditInput_', '');
+            const val = inp.value.trim();
+            if (activeTask && mId && val) {
+              editMilestone(activeTask.id, mId, val);
+            }
+            pipState.editingMilestoneId = null;
+            renderPiPContent();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            pipState.editingMilestoneId = null;
+            renderPiPContent();
+          }
+        };
+      });
+
+      // Anulowanie edycji kroku milowego
+      doc.querySelectorAll('.pip-cancel-m-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          pipState.editingMilestoneId = null;
+          renderPiPContent();
+        };
+      });
+
+      // Usunięcie kroku milowego
+      doc.querySelectorAll('.pip-del-m-btn').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const mId = btn.getAttribute('data-m-id');
+          if (activeTask && mId) {
+            deleteMilestone(activeTask.id, mId);
+            renderPiPContent();
+          }
+        };
+      });
+
+      // Szybkie dodawanie nowego kroku milowego
+      const newMInp = doc.getElementById('pipNewMilestoneInput');
+      const addMBtn = doc.getElementById('pipAddMilestoneBtn');
+      const submitNewMilestone = () => {
+        if (!activeTask || !newMInp) return;
+        const val = newMInp.value.trim();
+        if (val) {
+          addMilestone(activeTask.id, val);
+          renderPiPContent();
+        }
+      };
+      if (addMBtn) addMBtn.onclick = submitNewMilestone;
+      if (newMInp) {
+        newMInp.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitNewMilestone();
+          }
+        };
+      }
+
+      // Edycja opisu zadania z autozapisem w PiP
+      const pipTaskNotesInput = doc.getElementById('pipTaskNotesInput');
+      if (pipTaskNotesInput && activeTask) {
+        pipTaskNotesInput.oninput = () => {
+          updateTaskNotes(activeTask.id, pipTaskNotesInput.value);
+          const ind = doc.getElementById('pipNotesSavedIndicator');
+          if (ind) {
+            ind.textContent = '✓ Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+          }
+        };
+      }
     }
 
     function updatePiPWindow() {
@@ -4145,10 +4549,12 @@
         const chevron = pipWindow.document.getElementById('pipTimerChevron');
         const trigger = pipWindow.document.getElementById('pipTimerTriggerBtn');
         if (clock && btn) {
+          const isDark = db.theme === 'DARK';
           const displayStr = timer.isOvertime ? `+${formatClock(timer.overtimeSeconds)}` : formatClock(timer.remainingSeconds);
           clock.textContent = displayStr;
-          clock.className = `font-mono text-3xl font-bold tracking-tight ${timer.isOvertime ? 'text-emerald-500 animate-pulse' : ''}`;
+          clock.className = `font-mono text-3xl font-bold tracking-tight ${timer.isOvertime ? 'text-emerald-500 animate-pulse' : (isDark ? 'text-white' : 'text-[#1D1D1F]')}`;
           btn.textContent = timer.running ? 'Pauza' : 'Start';
+          btn.className = `px-3.5 py-1.5 rounded-full text-xs font-semibold ${isDark ? 'bg-white text-[#1D1D1F] hover:bg-zinc-200' : 'bg-[#1D1D1F] text-white hover:bg-black/80'} shadow-sm active:scale-95 transition`;
           if (chevron) {
             chevron.classList.toggle('hidden', timer.running);
           }
@@ -4166,20 +4572,23 @@
           }
           if (badge) {
             const badgeLabel = timer.isOvertime ? 'OVERTIME' : (timer.running ? 'W SKUPIENIU' : 'GOTOWY');
-            const dotColor = timer.isOvertime ? 'bg-emerald-500' : (timer.running ? 'bg-blue-500' : 'bg-zinc-400');
+            const dotColor = timer.isOvertime ? 'bg-emerald-500' : (timer.running ? 'bg-blue-500' : (isDark ? 'bg-zinc-400' : 'bg-zinc-500'));
             badge.title = timer.isOvertime
               ? 'Status: Overtime (kliknij, aby skorygować i zapisać)'
               : (timer.running ? 'Status: W skupieniu (kliknij, aby wstrzymać)' : 'Status: Gotowy do startu (kliknij, aby rozpocząć)');
             badge.className = `flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-full cursor-pointer hover:opacity-80 active:scale-95 transition ${
               timer.isOvertime
                 ? 'bg-emerald-500/10 text-emerald-500 font-semibold animate-pulse'
-                : (timer.running ? 'bg-blue-500/10 text-blue-500' : 'bg-black/5 dark:bg-white/10 text-zinc-400')
+                : (timer.running ? 'bg-blue-500/10 text-blue-500' : (isDark ? 'bg-white/10 text-zinc-400' : 'bg-black/5 text-zinc-600'))
             }`;
             badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}"></span><span>${badgeLabel}</span>`;
           }
           const hasProgress = timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
           if (finishBtn) finishBtn.classList.toggle('hidden', !hasProgress);
-          if (adjustBtn) adjustBtn.classList.toggle('hidden', !hasProgress);
+          if (adjustBtn) {
+            adjustBtn.className = `px-2.5 py-1.5 rounded-full text-xs font-semibold ${isDark ? 'bg-white/10 text-zinc-200 hover:bg-white/20' : 'bg-black/5 text-zinc-700 hover:bg-black/10'} transition ${hasProgress ? '' : 'hidden'}`;
+            adjustBtn.classList.toggle('hidden', !hasProgress);
+          }
         } else {
           renderPiPContent();
         }
@@ -4317,6 +4726,9 @@
       }
       applyAppPalette();
       applyLogoAccent(db.logoAccentColor || '#10B981');
+      if (pipWindow && !pipWindow.closed) {
+        renderPiPContent();
+      }
     }
 
     function toggleTheme() {
@@ -4588,7 +5000,7 @@
       const alpenBarColor = totalCommitted > 300 ? 'bg-rose-500' : (totalCommitted > 240 ? 'bg-amber-400' : 'bg-[#1D1D1F] dark:bg-white');
 
       return `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 h-full min-h-0 items-stretch fade-in">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full min-h-0 items-stretch fade-in">
           
           <!-- KAFELEK LEWY (~62%): TERAZ ROBIĘ (DZISIEJSZA ŻABA) -->
           <section class="lg:col-span-7 xl:col-span-8 bento-card flex flex-col justify-between h-full min-h-0 overflow-hidden !p-6 sm:!p-7">
@@ -4596,7 +5008,7 @@
           </section>
 
           <!-- PRAWA KOLUMNA (~38%): KOLEJKA NA DZIŚ + CZEKAM NA ODPOWIEDŹ -->
-          <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-5 h-full min-h-0 overflow-hidden">
+          <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-6 h-full min-h-0 overflow-hidden">
             
             <!-- KAFELEK: KOLEJKA NA DZIŚ (IVY LEE MAX 6) -->
             <section class="bento-card flex flex-col flex-1 min-h-0 overflow-hidden !p-5 sm:!p-6 space-y-3.5">
@@ -4763,6 +5175,9 @@
       // Sprawdź czy to #1 na liście (Dzisiejsza Żaba)
       const myDayTasks = getMyDayTasks();
       const isFrog = myDayTasks.length > 0 && myDayTasks[0].id === t.id;
+      const hasProgress = timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
+      const sessionTask = (hasProgress && timer.taskId) ? db.tasks.find(x => x.id === timer.taskId) : null;
+      const isViewingDifferentTask = sessionTask && (sessionTask.id !== t.id);
 
       return `
         <!-- GÓRNA SEKCJA: NAGŁÓWEK + STOPER + TYTUŁ + METADANE -->
@@ -4821,7 +5236,7 @@
 
               <!-- Przyciski sterowania stoperem -->
               <div class="flex items-center gap-1.5">
-                <button id="bentoTimerStartBtn" onclick="togglePomodoro('${t.id}')"
+                <button id="bentoTimerStartBtn" onclick="togglePomodoro('${(timer.running || timer.remainingSeconds < timer.plannedMinutes * 60 || timer.isOvertime) && timer.taskId ? timer.taskId : t.id}')"
                   class="theme-accent-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] hover:opacity-90 active:scale-95 transition">
                   ${timer.running ? 'Pauza' : 'Start'}
                 </button>
@@ -4840,6 +5255,20 @@
               </div>
             </div>
           </div>
+
+          <!-- Informacja o zadaniu, dla którego płynie stoper (gdy przeglądamy inne zadanie) -->
+          ${isViewingDifferentTask && sessionTask ? `
+            <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="animate-pulse font-mono">⏱</span>
+                <span class="truncate">Zegar płynie dla zadania: <strong class="font-semibold text-amber-800 dark:text-amber-200">${escapeHtml(sessionTask.title)}</strong></span>
+              </div>
+              <button type="button" onclick="selectTaskForCard01('${sessionTask.id}')"
+                class="shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 transition">
+                Wróć do zadania →
+              </button>
+            </div>
+          ` : ''}
 
           <!-- Tytuł zadania i metadane -->
           <div class="space-y-2">
@@ -5618,7 +6047,7 @@
       return `
         <div class="space-y-6 fade-in">
           <!-- 3 KAFELKI KPI SOFT BENTO -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div class="bento-card !p-6 space-y-1">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400 font-medium">Wstrzymane zadania</span>
               <div class="text-3xl font-semibold tracking-tight font-mono text-[#1D1D1F] dark:text-white">
@@ -5756,20 +6185,113 @@
     // =========================================================================
     // WIDOK 4: "RAPORTY BI" (STATYSTYKI, WYKRESY I REJESTR DUPOCHRONU)
     // =========================================================================
-    function isDateInSelectedPeriod(isoDateStr) {
-      if (!isoDateStr || db.reportPeriod === 'ALL') return true;
-      const d = new Date(isoDateStr.slice(0, 10) + 'T00:00:00');
-      const now = new Date(getTodayISO() + 'T00:00:00');
-      const diffDays = Math.round((now - d) / 86400000);
+    // Okresy kalendarzowe raportów: DAY | WEEK (pn–pt) | MONTH | QUARTER | ALL
+    // + kotwica (dowolny dzień okresu) do przechodzenia do poprzedniego / kolejnego okresu.
+    let reportAnchorISO = null; // null = bieżący okres (dziś)
 
-      if (db.reportPeriod === 'TODAY') return diffDays === 0;
-      if (db.reportPeriod === 'WEEK') return diffDays >= 0 && diffDays <= 7;
-      if (db.reportPeriod === 'MONTH') return diffDays >= 0 && diffDays <= 30;
-      if (db.reportPeriod === 'QUARTER') return diffDays >= 0 && diffDays <= 90;
-      return true;
+    const PL_MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
+    const PL_MONTHS_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+    const PL_WEEKDAYS = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+
+    function normalizeReportPeriod(period) {
+      if (period === 'TODAY') return 'DAY';
+      return ['DAY', 'WEEK', 'MONTH', 'QUARTER', 'ALL'].includes(period) ? period : 'WEEK';
+    }
+
+    function getIsoWeekNumber(d) {
+      const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7)); // czwartek tego tygodnia
+      const week1 = new Date(t.getFullYear(), 0, 4);
+      return 1 + Math.round(((t - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
+    }
+
+    function getReportPeriodRange(period, anchorISO) {
+      period = normalizeReportPeriod(period);
+      const anchor = parseLocalDate(anchorISO || getTodayISO());
+      const fmt = d => `${d.getDate()} ${PL_MONTHS_SHORT[d.getMonth()]}`;
+      if (period === 'ALL') return { period, from: null, to: null, label: 'Cała historia' };
+      if (period === 'DAY') {
+        const iso = formatLocalYMD(anchor);
+        return { period, from: iso, to: iso, label: `${PL_WEEKDAYS[anchor.getDay()]}, ${fmt(anchor)} ${anchor.getFullYear()}` };
+      }
+      if (period === 'WEEK') {
+        const mon = new Date(anchor);
+        mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+        const fri = new Date(mon);
+        fri.setDate(fri.getDate() + 4);
+        return { period, from: formatLocalYMD(mon), to: formatLocalYMD(fri), label: `Tydzień ${getIsoWeekNumber(mon)} · ${fmt(mon)} – ${fmt(fri)} ${fri.getFullYear()}` };
+      }
+      if (period === 'MONTH') {
+        const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+        const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+        return { period, from: formatLocalYMD(first), to: formatLocalYMD(last), label: `${PL_MONTHS[first.getMonth()]} ${first.getFullYear()}` };
+      }
+      const q = Math.floor(anchor.getMonth() / 3);
+      const first = new Date(anchor.getFullYear(), q * 3, 1);
+      const last = new Date(anchor.getFullYear(), q * 3 + 3, 0);
+      return { period, from: formatLocalYMD(first), to: formatLocalYMD(last), label: `Q${q + 1} ${first.getFullYear()} · ${PL_MONTHS_SHORT[first.getMonth()]} – ${PL_MONTHS_SHORT[last.getMonth()]}` };
+    }
+
+    function shiftReportAnchorISO(period, anchorISO, delta) {
+      const d = parseLocalDate(anchorISO || getTodayISO());
+      period = normalizeReportPeriod(period);
+      if (period === 'DAY') d.setDate(d.getDate() + delta);
+      else if (period === 'WEEK') d.setDate(d.getDate() + 7 * delta);
+      else if (period === 'MONTH' || period === 'QUARTER') {
+        const months = period === 'MONTH' ? delta : 3 * delta;
+        d.setDate(1); // unikamy przeskoku 31 → kolejny miesiąc
+        d.setMonth(d.getMonth() + months);
+      }
+      return formatLocalYMD(d);
+    }
+
+    // Data lokalna (YYYY-MM-DD) z daty lub znacznika czasu ISO — bez przesunięcia UTC
+    function toLocalDateISO(value) {
+      if (!value) return null;
+      const str = String(value);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      const d = new Date(str);
+      return isNaN(d) ? str.slice(0, 10) : formatLocalYMD(d);
+    }
+
+    function getCurrentReportRange() {
+      return getReportPeriodRange(db.reportPeriod, reportAnchorISO);
+    }
+
+    function isDateInSelectedPeriod(isoDateStr) {
+      const range = getCurrentReportRange();
+      if (!range.from) return true;
+      const day = toLocalDateISO(isoDateStr);
+      if (!day) return false;
+      return day >= range.from && day <= range.to;
+    }
+
+    function setReportPeriod(period) {
+      db.reportPeriod = normalizeReportPeriod(period);
+      reportAnchorISO = null;
+      saveUiPreferences();
+      renderApp();
+    }
+
+    function shiftReportPeriod(delta) {
+      if (normalizeReportPeriod(db.reportPeriod) === 'ALL') return;
+      const next = shiftReportAnchorISO(db.reportPeriod, reportAnchorISO, delta);
+      const nextRange = getReportPeriodRange(db.reportPeriod, next);
+      if (nextRange.from > getTodayISO()) return; // nie przechodzimy w przyszłość
+      reportAnchorISO = next;
+      renderApp();
+    }
+
+    function resetReportPeriodToCurrent() {
+      reportAnchorISO = null;
+      renderApp();
     }
 
     function renderReportsBento() {
+      const reportRange = getCurrentReportRange();
+      const todayISO = getTodayISO();
+      const reportIsCurrent = !reportRange.from || (reportRange.from <= todayISO && todayISO <= reportRange.to)
+        || getReportPeriodRange(reportRange.period, shiftReportAnchorISO(reportRange.period, reportAnchorISO, 1)).from > todayISO;
       const periodLogs = db.timeLogs.filter(l => isDateInSelectedPeriod(l.date || l.dateISO));
       const completedTasks = db.tasks.filter(t => t.status === 'DONE' && isDateInSelectedPeriod(t.completedAt || t.completedAtISO || t.createdAt));
 
@@ -5824,23 +6346,35 @@
         <div class="space-y-6 fade-in">
           <!-- Selektor okresu + przyciski eksportu -->
           <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="inline-flex bg-black/[0.05] dark:bg-[#1C1C1E] p-1 rounded-full">
-              ${[
-                { id: 'TODAY', label: 'Dziś' },
-                { id: 'WEEK', label: 'Ostatnie 7 dni' },
-                { id: 'MONTH', label: 'Ostatnie 30 dni' },
-                { id: 'QUARTER', label: 'Ostatnie 90 dni' },
-                { id: 'ALL', label: 'Cała historia' }
-              ].map(p => `
-                <button onclick="db.reportPeriod='${p.id}'; saveUiPreferences(); renderApp();"
-                  class="px-3.5 py-1.5 rounded-full text-xs font-medium transition ${
-                    db.reportPeriod === p.id
-                      ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-white shadow-sm'
-                      : 'text-zinc-500 dark:text-zinc-400'
-                  }">
-                  ${p.label}
-                </button>
-              `).join('')}
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="inline-flex bg-black/[0.05] dark:bg-[#1C1C1E] p-1 rounded-full">
+                ${[
+                  { id: 'DAY', label: 'Dzień' },
+                  { id: 'WEEK', label: 'Tydzień' },
+                  { id: 'MONTH', label: 'Miesiąc' },
+                  { id: 'QUARTER', label: 'Kwartał' },
+                  { id: 'ALL', label: 'Cała historia' }
+                ].map(p => `
+                  <button onclick="setReportPeriod('${p.id}')"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-medium transition ${
+                      reportRange.period === p.id
+                        ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-white shadow-sm'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }">
+                    ${p.label}
+                  </button>
+                `).join('')}
+              </div>
+              ${reportRange.period !== 'ALL' ? `
+                <div class="inline-flex items-center gap-1 bg-white dark:bg-[#1C1C1E] rounded-full shadow-sm p-1">
+                  <button id="reportPrevBtn" onclick="shiftReportPeriod(-1)" title="Poprzedni okres"
+                    class="w-7 h-7 rounded-full text-sm text-zinc-600 dark:text-zinc-300 hover:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] transition">‹</button>
+                  <span id="reportPeriodLabel" class="px-2 text-xs font-mono font-medium text-[#1D1D1F] dark:text-white whitespace-nowrap">${escapeHtml(reportRange.label)}</span>
+                  <button id="reportNextBtn" onclick="shiftReportPeriod(1)" title="Kolejny okres" ${reportIsCurrent ? 'disabled' : ''}
+                    class="w-7 h-7 rounded-full text-sm text-zinc-600 dark:text-zinc-300 hover:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] transition disabled:opacity-30 disabled:cursor-default">›</button>
+                </div>
+                ${!reportIsCurrent ? `<button onclick="resetReportPeriodToCurrent()" class="text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 transition">Wróć do bieżącego</button>` : ''}
+              ` : ''}
             </div>
 
             <div class="flex items-center gap-2">
@@ -5856,7 +6390,7 @@
           </div>
 
           <!-- 4 Minimalistyczne Kafelki KPI -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
             <div class="bento-card !p-6 space-y-1">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Wykonane zadania</span>
               <div class="text-3xl font-semibold tracking-tight font-mono">${completedTasks.length}</div>
@@ -6791,7 +7325,7 @@
               <div class="w-8 h-8 rounded-full bg-zinc-500/10 text-zinc-500 flex items-center justify-center font-mono text-sm font-semibold">6</div>
               <h3 class="text-sm font-semibold">Niemodyfikowalny Dupochron</h3>
               <p class="text-xs text-zinc-400 leading-relaxed">
-                Pierwotny termin realizacji (<code>originalDueDate</code>) nigdy nie jest nadpisywany. Każde przesunięcie terminu lub zmiana priorytetu wymusza podanie powodu i osoby wnioskującej, tworząc nienaruszalną historię audytową (Append-Only Log).
+                Pierwotny termin realizacji (<code>originalDueDate</code>) nigdy nie jest nadpisywany. Każde przesunięcie terminu lub zmiana priorytetu (także z formularza edycji) otwiera okno Dupochronu z pytaniem o osobę wnioskującą i powód — można je pominąć, ale wpis „bez powodu” i tak trafia do nienaruszalnej historii audytowej (Append-Only Log).
               </p>
             </div>
 
@@ -7197,13 +7731,18 @@
     function selectTaskForCard01(taskId) {
       db.selectedTaskId = taskId;
       const t = db.tasks.find(x => x.id === taskId);
-      if (t && !timer.running && !timer.isOvertime) {
+      const hasProgress = timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
+      if (t && !hasProgress) {
         const recMin = getRecommendedPomodoroMinutes(t);
         timer.plannedMinutes = recMin;
         timer.remainingSeconds = recMin * 60;
+        timer.taskId = taskId;
       }
       saveUiPreferences();
       renderApp();
+      if (pipWindow && !pipWindow.closed) {
+        renderPiPContent();
+      }
     }
 
     function setCard1Tab(tab) {
@@ -7375,6 +7914,20 @@
       const parsed = parseMilestoneLine(clean) || { title: clean, isDone: false };
       const item = { id: generateId('m'), title: parsed.title, isDone: parsed.isDone };
       t.milestones.push(item);
+      t.checklist = t.milestones;
+      saveDatabase();
+      renderApp();
+    }
+
+    function editMilestone(taskId, milestoneId, newTitle) {
+      if (!requireDb()) return;
+      const clean = (newTitle || '').trim();
+      if (!clean) return;
+      const t = db.tasks.find(x => x.id === taskId);
+      if (!t || !t.milestones) return;
+      const m = t.milestones.find(x => x.id === milestoneId);
+      if (!m) return;
+      m.title = clean;
       t.checklist = t.milestones;
       saveDatabase();
       renderApp();
@@ -7645,12 +8198,66 @@
     // =========================================================================
     // MODAL "DUPOCHRON" (ZMIANA TERMINU / PILNOŚCI / WAŻNOŚCI / WAITING FOR)
     // =========================================================================
-    function openDupochronModal(taskId, mode = 'DEADLINE') {
+    // =========================================================================
+    // JEDYNE MIEJSCE ZMIANY TERMINU / PILNOŚCI / WAŻNOŚCI (Strażnik 1.3 i 1.6)
+    // - originalDueDate zapisuje się przy pierwszym nadaniu daty i nigdy nie jest nadpisywany,
+    // - każda zmiana trafia na początek auditLog (append-only, unshift).
+    // Zwraca liczbę zarejestrowanych zmian.
+    // =========================================================================
+    function applyTaskPriorityChanges(t, changes, meta = {}) {
+      if (!t) return 0;
+      if (!Array.isArray(t.auditLog)) t.auditLog = [];
+      const nowIso = new Date().toISOString();
+      const base = {
+        initiatedByPersonId: meta.personId || null,
+        reasonCategory: meta.reasonCategory || null,
+        reasonComment: meta.reasonComment || 'Zmiana bez podania powodu'
+      };
+      let count = 0;
+
+      if (Object.prototype.hasOwnProperty.call(changes, 'dueDate')) {
+        const oldDate = t.dueDate || null;
+        const newDate = changes.dueDate || null;
+        if (oldDate !== newDate) {
+          if (!t.originalDueDate) t.originalDueDate = oldDate || newDate;
+          t.dueDate = newDate;
+          t.auditLog.unshift({
+            id: generateId('log'), timestamp: nowIso, changeType: 'DUE_DATE_CHANGED', fieldChanged: 'Termin',
+            oldValue: oldDate || 'Brak', newValue: newDate || 'Brak', ...base
+          });
+          count++;
+        }
+      }
+
+      if (changes.urgencyTag && changes.urgencyTag !== t.urgencyTag) {
+        const oldUrg = t.urgencyTag;
+        t.urgencyTag = changes.urgencyTag;
+        t.auditLog.unshift({
+          id: generateId('log'), timestamp: nowIso, changeType: 'URGENCY_CHANGED', fieldChanged: 'Pilność',
+          oldValue: oldUrg, newValue: changes.urgencyTag, ...base
+        });
+        count++;
+      }
+
+      if (changes.importance && changes.importance !== t.importance) {
+        const oldImp = t.importance;
+        t.importance = changes.importance;
+        t.auditLog.unshift({
+          id: generateId('log'), timestamp: nowIso, changeType: 'IMPORTANCE_CHANGED', fieldChanged: 'Ważność',
+          oldValue: oldImp, newValue: changes.importance, ...base
+        });
+        count++;
+      }
+      return count;
+    }
+
+    function openDupochronModal(taskId, mode = 'DEADLINE', prefill = null) {
       if (!requireDb()) return;
       const t = db.tasks.find(x => x.id === taskId);
       if (!t) return;
       dupochronContext.taskId = taskId;
       dupochronContext.mode = mode;
+      dupochronContext.pendingFormChanges = false;
 
       document.getElementById('dupochronTaskTitle').textContent = t.title;
       const dateSection = document.getElementById('dupochronDateSection');
@@ -7672,9 +8279,15 @@
         document.getElementById('dupochronBadge').textContent = 'Korekta terminu lub pilności · Dupochron';
         document.getElementById('dupochronSummaryLine').textContent = `Obecny termin: ${t.dueDate || 'Brak'} · Pierwotny (nienadpisywalny): ${t.originalDueDate || t.dueDate || 'Brak'}`;
         document.getElementById('dpPersonLabel').innerHTML = 'Na czyją prośbę zmiana? <span class="opacity-70">(wpisz alias, np. gp, szef)</span>';
-        document.getElementById('dpNewDate').value = t.dueDate || getTodayISO();
-        document.getElementById('dpNewUrgency').value = t.urgencyTag || 'NORMAL';
-        document.getElementById('dpNewImportance').value = t.importance || 'HIGH';
+        const pf = prefill || {};
+        dupochronContext.pendingFormChanges = !!prefill;
+        if (prefill) {
+          document.getElementById('dupochronBadge').textContent = 'Zmiana z formularza · Dupochron';
+        }
+        // Brak terminu = puste pole (nie podstawiamy dzisiejszej daty)
+        document.getElementById('dpNewDate').value = ('dueDate' in pf ? pf.dueDate : t.dueDate) || '';
+        document.getElementById('dpNewUrgency').value = pf.urgencyTag || t.urgencyTag || 'NORMAL';
+        document.getElementById('dpNewImportance').value = pf.importance || t.importance || 'HIGH';
         dateSection.classList.remove('hidden');
         skipBtn.classList.remove('hidden');
         selectDpReason('HIGHER_PRIORITY_INJECTION', '');
@@ -7699,6 +8312,12 @@
     }
 
     function closeDupochronModal() {
+      // Zmiany wpisane w formularzu edycji nie mogą przepaść po zamknięciu okna:
+      // zamknięcie = zapis bez podania powodu.
+      if (dupochronContext.pendingFormChanges && isDbWritable()) {
+        confirmDupochronModal(true);
+        return;
+      }
       closeModal('dupochronModal');
     }
 
@@ -7737,63 +8356,21 @@
         });
         showToast(`Przeniesiono do „Czekam na”: ${blocker.canonicalName}`);
       } else {
-        const oldDate = t.dueDate || 'Brak';
-        const newDate = document.getElementById('dpNewDate').value;
-        const oldUrg = t.urgencyTag;
-        const newUrg = document.getElementById('dpNewUrgency').value;
-        const oldImp = t.importance;
-        const newImp = document.getElementById('dpNewImportance').value;
-
-        // Reguła 1.6: originalDueDate jest nienadpisywalny!
-        if (!t.originalDueDate && oldDate !== 'Brak') {
-          t.originalDueDate = oldDate;
+        const changed = applyTaskPriorityChanges(t, {
+          dueDate: document.getElementById('dpNewDate').value || null,
+          urgencyTag: document.getElementById('dpNewUrgency').value,
+          importance: document.getElementById('dpNewImportance').value
+        }, {
+          personId: skipReason ? null : personId,
+          reasonCategory: skipReason ? null : dupochronContext.selectedReasonCategory,
+          reasonComment: comment
+        });
+        dupochronContext.pendingFormChanges = false;
+        if (changed === 0) {
+          closeModal('dupochronModal');
+          renderApp();
+          return;
         }
-
-        if (newDate && newDate !== t.dueDate) {
-          t.dueDate = newDate;
-          t.auditLog.unshift({
-            id: generateId('log'),
-            timestamp: new Date().toISOString(),
-            changeType: 'DUE_DATE_CHANGED',
-            fieldChanged: 'Termin',
-            oldValue: oldDate,
-            newValue: newDate,
-            initiatedByPersonId: skipReason ? null : personId,
-            reasonCategory: dupochronContext.selectedReasonCategory,
-            reasonComment: comment
-          });
-        }
-
-        if (newUrg !== oldUrg) {
-          t.urgencyTag = newUrg;
-          t.auditLog.unshift({
-            id: generateId('log'),
-            timestamp: new Date().toISOString(),
-            changeType: 'URGENCY_CHANGED',
-            fieldChanged: 'Pilność',
-            oldValue: oldUrg,
-            newValue: newUrg,
-            initiatedByPersonId: skipReason ? null : personId,
-            reasonCategory: dupochronContext.selectedReasonCategory,
-            reasonComment: comment
-          });
-        }
-
-        if (newImp && newImp !== oldImp) {
-          t.importance = newImp;
-          t.auditLog.unshift({
-            id: generateId('log'),
-            timestamp: new Date().toISOString(),
-            changeType: 'IMPORTANCE_CHANGED',
-            fieldChanged: 'Ważność',
-            oldValue: oldImp,
-            newValue: newImp,
-            initiatedByPersonId: skipReason ? null : personId,
-            reasonCategory: dupochronContext.selectedReasonCategory,
-            reasonComment: comment
-          });
-        }
-
         showToast('Zapisano zmianę w historii zadania (Dupochron)');
       }
 
@@ -8060,8 +8637,9 @@
         document.getElementById('tmInMyDay').checked = !!(t.inMyDay || t.isMyDay);
         document.getElementById('tmMilestonesText').value = formatMilestonesForTextarea(t.milestones || t.checklist || []);
         document.getElementById('tmNotes').value = t.notesAndContext || t.contextNotes || '';
-        delBtn.classList.remove('hidden');
-        if (dropBtn) dropBtn.classList.remove('hidden');
+        // Zadanie z historią (sesje, zmiany) można tylko porzucić — Dupochron nie może zniknąć
+        delBtn.classList.toggle('hidden', taskHasHistory(t));
+        if (dropBtn) dropBtn.classList.toggle('hidden', t.status === 'DROPPED');
       } else {
         document.getElementById('taskModalHeader').textContent = 'Nowe zadanie';
         document.getElementById('tmTaskId').value = '';
@@ -8121,6 +8699,8 @@
     function closeTaskModal() {
       closeModal('taskModal');
     }
+
+    let pendingDupochronPrefill = null;
 
     function saveTaskFromModal() {
       if (!requireDb()) return;
@@ -8205,9 +8785,7 @@
           t.requesterPersonId = personId;
           t.personId = personId;
           t.categoryId = categoryId;
-          t.urgencyTag = urgencyTag;
-          t.dueDate = dueDate;
-          t.importance = importance;
+          // Termin, pilność i ważność NIE są zmieniane tutaj — przechodzą przez Dupochron (niżej)
           t.estimatedMinutes = estimatedMinutes;
           t.recurrence = recurrence;
           t.recurrenceRule = recurrenceRule;
@@ -8243,43 +8821,9 @@
           });
           t.checklist = t.milestones;
 
-          if (oldDue !== dueDate) {
-            t.auditLog.unshift({
-              id: generateId('log'),
-              timestamp: new Date().toISOString(),
-              changeType: 'DUE_DATE_CHANGED',
-              fieldChanged: 'Termin',
-              oldValue: oldDue || 'Brak',
-              newValue: dueDate || 'Brak',
-              initiatedByPersonId: personId,
-              reasonComment: 'Edycja w formularzu zadania'
-            });
-          }
-
-          if (oldUrg !== urgencyTag) {
-            t.auditLog.unshift({
-              id: generateId('log'),
-              timestamp: new Date().toISOString(),
-              changeType: 'URGENCY_CHANGED',
-              fieldChanged: 'Pilność',
-              oldValue: oldUrg,
-              newValue: urgencyTag,
-              initiatedByPersonId: personId,
-              reasonComment: 'Edycja pilności w formularzu zadania'
-            });
-          }
-
-          if (oldImp !== importance) {
-            t.auditLog.unshift({
-              id: generateId('log'),
-              timestamp: new Date().toISOString(),
-              changeType: 'IMPORTANCE_CHANGED',
-              fieldChanged: 'Ważność',
-              oldValue: oldImp,
-              newValue: importance,
-              initiatedByPersonId: personId,
-              reasonComment: 'Edycja ważności w formularzu zadania'
-            });
+          const dueChanged = (oldDue || null) !== (dueDate || null);
+          if (dueChanged || oldUrg !== urgencyTag || oldImp !== importance) {
+            pendingDupochronPrefill = { taskId: t.id, prefill: { dueDate, urgencyTag, importance } };
           }
         }
         showToast('Zaktualizowano zadanie');
@@ -8327,13 +8871,34 @@
       closeTaskModal();
       saveDatabase();
       renderApp();
+      if (pendingDupochronPrefill) {
+        const { taskId: pTaskId, prefill } = pendingDupochronPrefill;
+        pendingDupochronPrefill = null;
+        openDupochronModal(pTaskId, 'DEADLINE', prefill);
+      }
+    }
+
+    // Historia = cokolwiek poza wpisem o utworzeniu albo zarejestrowany czas pracy
+    function taskHasHistory(t) {
+      if (!t) return false;
+      const meaningful = (t.auditLog || []).filter(l => l.changeType !== 'CREATED');
+      const hasSessions = (db.timeLogs || []).some(l => l.taskId === t.id);
+      return meaningful.length > 0 || hasSessions;
     }
 
     function deleteTaskFromModal() {
       if (!requireDb()) return;
       const id = document.getElementById('tmTaskId').value;
       if (!id) return;
-      if (!confirm('Czy na pewno chcesz usunąć to zadanie? (Tej operacji nie można cofnąć)')) return;
+      const t = db.tasks.find(x => x.id === id);
+      if (taskHasHistory(t)) {
+        // Strażnik 1.6: zadania z historią nie kasujemy — porzucamy z powodem
+        showToast('Zadanie ma historię zmian lub sesje — zostanie porzucone, a nie usunięte');
+        closeTaskModal();
+        dropTask(id);
+        return;
+      }
+      if (!confirm('Usunąć to zadanie? Nie ma ono jeszcze żadnej historii ani sesji. (Tej operacji nie można cofnąć)')) return;
       db.tasks = db.tasks.filter(t => t.id !== id);
       closeTaskModal();
       saveDatabase();
@@ -8962,6 +9527,31 @@
       }
     }
 
+    // Tryb „plik” nie może sam tworzyć folderu backups/ — raz dziennie przypominamy o pobraniu kopii
+    let fileBackupReminderShown = false;
+
+    function maybeRemindFileModeBackup() {
+      const today = getTodayISO();
+      if (fileBackupReminderShown || directoryHandle || db.lastBackupDate === today) return;
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      fileBackupReminderShown = true;
+      const el = document.createElement('div');
+      el.id = 'fileBackupReminder';
+      el.className = 'px-4 py-2.5 rounded-full bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] text-xs font-semibold shadow-2xl border border-black/10 dark:border-white/20 fade-in pointer-events-auto select-none flex items-center gap-3';
+      el.innerHTML = `<span>Dzisiejsza kopia zapasowa bazy nie została jeszcze zrobiona</span>
+        <button type="button" class="underline" data-act="download">Pobierz kopię</button>
+        <button type="button" class="opacity-60" data-act="later">Później</button>`;
+      el.querySelector('[data-act="download"]').onclick = () => {
+        downloadDailyBackup();
+        db.lastBackupDate = today;
+        saveDatabase();
+        el.remove();
+      };
+      el.querySelector('[data-act="later"]').onclick = () => el.remove();
+      container.appendChild(el);
+    }
+
     function updateDbStatusUI(state) {
       dbConnectionState = state;
       const locked = state !== 'CONNECTED';
@@ -9211,7 +9801,7 @@
       const rows = [];
       rows.push(['# RAPORT FOKUS SOLO — EKSPORT DANYCH EXCEL']);
       rows.push([`Wygenerowano: ${new Date().toLocaleString('pl-PL')}`]);
-      rows.push([`Filtr okresu: ${db.reportPeriod}`]);
+      rows.push([`Okres raportu: ${getCurrentReportRange().label}${getCurrentReportRange().from ? ` (${getCurrentReportRange().from} – ${getCurrentReportRange().to})` : ''}`]);
       rows.push([]);
 
       // TABELA 1: ZADANIA
@@ -9344,6 +9934,8 @@
           const topModalId = activeModalsStack[activeModalsStack.length - 1];
           if (topModalId === 'customEstimateModal') {
             closeCustomEstimateModal();
+          } else if (topModalId === 'dupochronModal') {
+            closeDupochronModal();
           } else {
             closeModal(topModalId);
           }
@@ -9354,7 +9946,7 @@
           closeDbFileModal();
           closeCalendarEventModal();
           closeModal('settingsModal');
-          closeModal('meetingConflictModal');
+          cancelPomodoroConflict();
           closeModal('confirmPomodoroSessionModal');
           closeModal('editTimeLogModal');
           closeModal('customTimerModal');
