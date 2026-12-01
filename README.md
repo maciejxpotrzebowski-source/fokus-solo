@@ -1,6 +1,6 @@
 # FOKUS SOLO (Soft Bento Edition) — Wersja 4.2
 
-[![Testy Jednostkowe](https://img.shields.io/badge/Testy-77%2F77%20Pass-emerald)](./tests/)
+[![Testy Jednostkowe](https://img.shields.io/badge/Testy-110%2F110%20Pass-emerald)](./tests/)
 [![Wersja](https://img.shields.io/badge/Wersja-4.2--bento--solo-blue)](./release/INSTRUKCJA_WDROZENIA.md)
 [![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./AGENTS.md)
 
@@ -16,6 +16,7 @@ Folder projektu został zorganizowany w przejrzysty, modułowy sposób bez luźn
 Fokus/
 ├── release/                        # 🚀 AKTUALNA WERSJA PRODUKCYJNA
 │   ├── Fokus.html                  # Gotowa aplikacja produkcyjna (pojedynczy plik HTML)
+│   ├── fokus-migracja-statusow.html # Tymczasowe narzędzie: stare statusy → Pilne/Niepilne + ASAP, Ważne/Nieważne
 │   └── INSTRUKCJA_WDROZENIA.md     # Pełny opis zmian (Changelog v4.2) oraz instrukcja wdrożenia
 │
 ├── tests/                          # 🧪 ZAUTOMATYZOWANY PAKIET TESTÓW (npm test)
@@ -48,7 +49,7 @@ Szczegółowy opis nowości w wersji 4.2 oraz instrukcję bezpiecznej aktualizac
 1. **Reguła Ivy Lee (Maksymalnie 6 zadań w Mój Dzień):** Ograniczenie liczby zadań do 6 eliminuje zjawisko *Attention Residue* i zmusza do selekcji najważniejszych celów.
 2. **Eat That Frog (Dzisiejsza Żaba):** W Kafelku 01 prezentowane jest w pełnym skupieniu wyłącznie zadanie #1 — najważniejsza i najtrudniejsza analiza dnia.
 3. **Metoda ALPEN 60/40 & Kalendarz Zasobów:** System rezerwuje 300 minut (5 godzin) na zadania, zostawiając 40% dnia na spotkania i nieprzewidziane zakłócenia. Spotkania dodane w zakładce **Kalendarz** automatycznie pomniejszają dostępny budżet skupienia.
-4. **Macierz Eisenhowera & SLA Dni Roboczych:** Wyliczanie pilności uwzględnia wyłącznie dni robocze, weekendy, polskie święta państwowe oraz Twoje urlopy. Zadanie z terminem na poniedziałek awansuje do statusu **ASAP już w piątek rano**!
+4. **Macierz Eisenhowera (Pilne/Niepilne × Ważne/Nieważne) + ASAP:** kwadrant wynika tylko z dwóch osi; przycisk **ASAP** oznacza zadania nagłe. Termin nie zmienia pilności — pokazuje odliczanie w dniach roboczych (bez weekendów, świąt i urlopów).
 5. **Stoper Pomodoro z Trybem Overtime:** Wybicie `00:00` nie przerywa pracy brutalnym dzwonkiem, lecz przełącza licznik w zielony tryb *Flow State*, zliczając łączny rzeczywisty czas pracy.
 6. **Niemodyfikowalny Dupochron (Audit Log):** Pierwotny termin zadania (`originalDueDate`) nigdy nie jest nadpisywany. Każde przesunięcie terminu wymusza wskazanie wnioskodawcy i przyczyny w trwałym dzienniku zdarzeń.
 
@@ -62,4 +63,4 @@ W terminalu w głównym folderze projektu wpisz:
 npm test
 ```
 
-Wynik: **77/77 testów zielonych (100% pass)**.
+Wynik: **110/110 testów zielonych (100% pass)**.

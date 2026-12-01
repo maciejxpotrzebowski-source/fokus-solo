@@ -11,12 +11,15 @@ export const htmlPath = path.resolve(__dirname, '../release/Fokus.html');
 const FUNCTIONS = [
   'formatLocalYMD', 'parseLocalDate', 'getPolishHolidayDetails', 'isHoliday',
   'getFirstWorkdayOfMonth', 'getLastWorkdayOfMonth', 'getCombinedFreeDays', 'countBusinessDays',
-  'isCalendarEventActiveOnDate', 'getDailyCapacity', 'computeEffectiveUrgency',
-  'computeNextRecurrenceDate', 'generateId', 'applyTaskPriorityChanges',
+  'isCalendarEventActiveOnDate', 'getDailyCapacity', 'computeNextRecurrenceDate', 'generateId',
+  'applyTaskPriorityChanges', 'createTask', 'getMyDayTasks', 'parseMilestoneLine',
+  'getTaskPriority', 'normalizeUrgencyTag', 'normalizeImportance', 'getUrgencyLabel', 'getImportanceLabel',
+  'getDeadlineInfo', 'formatDateShort', 'getAsapMarks', 'formatAuditValue', 'buildRecurrenceRule', 'buildWaitingFor',
+  'snapTimeToQuarter', 'snapMinutesToQuarter', 'parseTypedTime', 'arrangeMilestonesForDisplay', 'getPerson', 'getCategory', 'filterAllTasks',
   'normalizeReportPeriod', 'getIsoWeekNumber', 'getReportPeriodRange', 'shiftReportAnchorISO',
   'toLocalDateISO', 'normalizeTask', 'normalizeDatabase', 'taskHasHistory'
 ];
-const CONSTS = ['URGENCY_WEIGHT', 'PL_MONTHS', 'PL_MONTHS_SHORT', 'PL_WEEKDAYS', 'DEFAULT_DB'];
+const CONSTS = ['CEM_TIME_OPTIONS', 'ALL_TASKS_EMPTY_FILTERS', 'URGENCY_LABEL', 'LEGACY_URGENCY_MAP', 'LEGACY_IMPORTANCE_MAP', 'PL_MONTHS', 'PL_MONTHS_SHORT', 'PL_WEEKDAYS', 'DEFAULT_DB'];
 
 function matchBlock(src, openIdx) {
   // openIdx wskazuje na '{' — zwraca indeks pasującego '}'
@@ -61,7 +64,9 @@ function extractConst(src, name) {
       }
     }
   }
-  throw new Error(`Nieobsługiwana stała ${name}`);
+  // stała jednoliniowa (np. funkcja strzałkowa)
+  const lineEnd = src.indexOf('\n', start);
+  return src.slice(start, lineEnd === -1 ? undefined : lineEnd);
 }
 
 let cachedScript = null;
@@ -71,8 +76,10 @@ function buildScript() {
   const parts = [
     ...CONSTS.map(n => extractConst(html, n)),
     ...FUNCTIONS.map(n => extractFunction(html, n)),
+    // „Dziś” w testach jest stałe — podmieniamy funkcje zależne od zegara systemowego
     'function getTodayISO() { return __today; }',
-    `globalThis.__exports = { ${[...FUNCTIONS, ...CONSTS, 'getTodayISO'].join(', ')} };`
+    'function addDaysISO(days) { const d = parseLocalDate(__today); d.setDate(d.getDate() + days); return formatLocalYMD(d); }',
+    `globalThis.__exports = { ${[...FUNCTIONS, ...CONSTS, 'getTodayISO', 'addDaysISO'].join(', ')} };`
   ];
   cachedScript = new vm.Script(parts.join('\n\n'), { filename: 'Fokus.html (wyciąg funkcji domenowych)' });
   return cachedScript;

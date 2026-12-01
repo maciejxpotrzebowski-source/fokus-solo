@@ -21,11 +21,13 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność w
   * $241 - 300\text{ min}$: kolor ostrzegawczy bursztynowy (`amber-400`),
   * $> 300\text{ min}$: kolor alarmowy czerwony (`rose-500`).
 
-### 1.3. Macierz Eisenhowera i Algorytm Pilności `MAX` (Mere Urgency Effect)
-* **Zasada:** Oś Pilności (`Urgency`) i Oś Ważności (`Importance`) są od siebie całkowicie niezależne.
-* **Wymóg w kodzie:** Efektywna pilność zadania jest zawsze wyliczana czystą funkcją matematyczną:
-  $$U_{\text{eff}} = \max\left(U_{\text{tag}}, \, U_{\text{data}}(\text{dueDate})\right)$$
-* **Zakaz:** Nie wolno wprowadzać „ręcznego przypisywania kwadrantu Eisenhowera” w oderwaniu od parametrów zadania. Jeśli zadanie ma zmienić kwadrant, musi zmienić się jego `dueDate`, `urgencyTag` lub `importance` (co z kolei zostawia ślad w historii `auditLog`).
+### 1.3. Macierz Eisenhowera: dwie osie + flaga ASAP (skala v5, od 2026-12)
+* **Zasada:** Każde zadanie ma dwie niezależne, dwuwartościowe osie: **pilność** `urgencyTag: 'URGENT' | 'NOT_URGENT'` (Pilne / Niepilne) i **ważność** `importance: 'IMPORTANT' | 'NOT_IMPORTANT'` (Ważne / Nieważne). Dodatkowo flaga **`isAsap: boolean`** oznacza zadanie nagłe, do zrobienia natychmiast — zadanie ASAP jest zawsze traktowane jako pilne.
+* **Wymóg w kodzie:** Kwadrant wynika **wyłącznie z atrybutów** zadania (czysta funkcja `getTaskPriority(task)`): pilne = `isAsap || urgencyTag === 'URGENT'`, ważne = `importance === 'IMPORTANT'`.
+* **Termin nie zmienia atrybutów.** `dueDate` służy tylko do odliczania w dniach roboczych (`getDeadlineInfo()` — pomija weekendy, polskie święta i urlopy): szary > 3 dni rob., bursztynowy 2–3 dni, czerwony dziś / jutro / po terminie. Odliczanie pokazujemy na liście „Wszystkie zadania” (z sortowaniem i filtrem), w macierzy i w „Czekam na”.
+* **ASAP:** samo oznaczenie (czerwona kropka, pierwsze miejsce w kwadrancie) — nie przenosi zadania do „Mój Dzień”. Można je włączyć i wyłączyć w każdym zadaniu; zmiana idzie przez Dupochron (kto zgłosił + powód, można pominąć) i jest widoczna w Raportach (liczba ASAP, czas na ASAP, „Kto zgłasza ASAP”).
+* **Zakaz:** Nie wolno wprowadzać „ręcznego przypisywania kwadrantu” w oderwaniu od atrybutów. Zmiana kwadrantu = zmiana `urgencyTag`, `importance` lub `isAsap`, wyłącznie przez `applyTaskPriorityChanges()` (wpis w `auditLog`).
+* **Stare wartości** (`ASAP/HIGH/NORMAL/LAST`, `CRITICAL/HIGH/NORMAL/LOW`) są mapowane przy wczytaniu (`normalizeTask`) tak, by kwadrant się nie zmienił; stare ASAP → `isAsap: true` + Pilne. Wpisy historii zachowują stare wartości i są tylko tłumaczone przy wyświetlaniu (`formatAuditValue`). Jednorazowe narzędzie: `release/fokus-migracja-statusow.html`.
 
 ### 1.4. Efekt Goal-Gradient (Płaska Checklista Kroków Milowych)
 * **Zasada:** Rozbicie dużego zadania na 3–5 drobnych kroków milowych z widocznym paskiem postępu ($\%$) przyspiesza realizację zadania.
@@ -53,10 +55,10 @@ Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funk
    * **Tryb Jasny:** Tło strony `#F5F5F7` (ciepły szary Apple), karty `#FFFFFF`, pola formularzy wewnątrz kart `#F5F5F7`, tekst główny `#1D1D1F`.
    * **Tryb Ciemny:** Tło strony `#000000`, karty `#1C1C1E`, elementy wewnętrzne `#2C2C2E`, tekst główny `#F5F5F7`.
 4. **Zakaz Kolorowych Etykiet i Banerów:** Pilność zadania jest sygnalizowana **wyłącznie kropką o średnicy `6px`** (`w-1.5 h-1.5 rounded-full`):
-   * `ASAP` $\rightarrow$ `bg-rose-500`,
-   * `HIGH` $\rightarrow$ `bg-amber-400`,
-   * `NORMAL` $\rightarrow$ `bg-blue-400/70`,
-   * `LAST` $\rightarrow$ `bg-zinc-300 dark:bg-zinc-600`.
+   * `ASAP` (flaga `isAsap`) $\rightarrow$ `bg-rose-500`,
+   * `URGENT` (Pilne) $\rightarrow$ `bg-amber-400`,
+   * `NOT_URGENT` (Niepilne) $\rightarrow$ `bg-zinc-300 dark:bg-zinc-600`.
+   Odliczanie do terminu to kolor **tekstu** daty (szary / `amber-500` / `rose-500`), nigdy tło wiersza ani baner.
 5. **Typografia:** Interfejs używa fontu bezszeryfowego (`Inter` / `SF Pro`), natomiast wszystkie liczby, daty, zegary, procenty i statystyki w raportach używają fontu stałoszerokościowego (`font-mono` — `JetBrains Mono` / `SF Mono`), co gwarantuje idealne wyrównanie kolumn liczbowych.
 
 ---
@@ -93,15 +95,15 @@ Zgodnie z założeniem: **na ten moment aplikacja jest w $100\%$ narzędziem jed
 | :--- | :--- | :--- |
 | **Unikalne identyfikatory (`id`)** | Wszystkie zadania, osoby, sesje i logi mają unikalne prefiksowane identyfikatory czasowe (`tsk_...`, `ses_...`, `log_...`, `per_...`). | Jeśli 3 analityków w dziale zacznie używać aplikacji i zechcą połączyć swoje pliki `fokus-db.json` w jednym wspólnym raporcie Power BI dla dyrektora, **żadne ID nigdy się nie zderzą**. |
 | **Izolacja warstwy zapisu (`saveDatabase` / `loadDatabase`)** | Cały odczyt i zapis danych przechodzi wyłącznie przez dwie funkcje w jednym miejscu kodu, a reszta aplikacji operuje na obiekcie `db` w pamięci. | Gdyby w przyszłości pojawiła się potrzeba podpięcia bazy SQL / SharePoint List / REST API zamiast pliku lokalnego, wystarczy podmienić wnętrze funkcji `saveDatabase()` i `loadDatabase()` bez dotykania widoków UI i logiki biznesowej. |
-| **Czyste funkcje domenowe (`computeEffectiveUrgency`)** | Wyliczanie pilności, filtrowanie okresów raportowych i agregacja godzin BI są oddzielone od kodu HTML. | Logikę analityczną można bezpośrednio przenieść do osobnego pakietu TypeScript, Web Workera lub skryptu raportowego Node.js. |
+| **Czyste funkcje domenowe (`getTaskPriority`, `getDeadlineInfo`, `createTask`, `applyTaskPriorityChanges`)** | Wyliczanie pilności, filtrowanie okresów raportowych i agregacja godzin BI są oddzielone od kodu HTML. | Logikę analityczną można bezpośrednio przenieść do osobnego pakietu TypeScript, Web Workera lub skryptu raportowego Node.js. |
 | **Samowystarczalny eksport (`fokus-db.json` i `CSV`)** | Plik `fokus-db.json` ma płaskie, czytelne tablice `tasks[]` oraz `timeLogs[]`. | Plik może zostać w każdej chwili podpięty bezpośrednio do **Power BI Desktop** (`Pobierz dane -> JSON`) w celu połączenia wyników z danymi z systemu ERP (Business Central / SAP). |
 
 ---
 
 ## 5. Zautomatyzowany Pakiet Testów Jednostkowych i Integralności (`npm test`)
 
-Projekt posiada kompletny pakiet 77 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
-1. **Algorytm Efektywnej Pilności (Reguła MAX & Dni Robocze / Święta):** podbicie przez zbliżający się termin w dniach roboczych ($D_{\text{biz}} \le 1 \rightarrow \text{ASAP}$, $2..3 \rightarrow \text{HIGH}$, $4..7 \rightarrow \text{NORMAL}$, $>7 \rightarrow \text{LAST}$), automatyczne podbicie do ASAP w piątek dla zadań poniedziałkowych oraz odseparowanie osi pilności od ważności w Macierzy Eisenhowera.
+Projekt posiada kompletny pakiet 110 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
+1. **Macierz Eisenhowera i odliczanie terminu:** kwadrant tylko z atrybutów (Pilne/Niepilne + ASAP, Ważne/Nieważne), mapowanie starych wartości bez zmiany kwadrantu, odliczanie w dniach roboczych (piątek → poniedziałek = 1 dzień rob., urlopy i święta pominięte, „po terminie N dni rob.”).
 2. **Limit Ivy Lee:** gwarancja, że na liście `Mój Dzień` nigdy nie znajdzie się więcej niż 6 aktywnych zadań (zarówno przy dodawaniu z macierzy, z modala, jak i przy odblokowywaniu).
 3. **Metoda ALPEN & Kalendarz Zasobów:** progi kolorystyczne sumy estymacji ($\le 240\text{ min}$ neutralny, $241-300\text{ min}$ bursztynowy, $> 300\text{ min}$ czerwony alarm) oraz pomniejszanie dostępnego skupienia przez spotkania i urlopy.
 4. **Pomodoro Overtime:** poprawne zliczanie rzeczywistego czasu pracy ($planned + overtime = total$).
@@ -109,8 +111,8 @@ Projekt posiada kompletny pakiet 77 testów wbudowany w `node:test` (uruchamiany
 6. **Wyszukiwarka aliasów słownikowych:** poprawne mapowanie skrótów i aliasów na kanoniczne `id` osoby.
 7. **Cykliczność SOP:** bezpieczne wyliczanie kolejnego terminu bez błędów strefy czasowej (UTC shift).
 8. **Integralność widoków i kontrolek:** obecność 6 zakładek w Segmented Control (`Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Czekam na`, `Raporty`), pozycji `Słowniki` i `Instrukcja` w menu ustawień (⚙️) oraz modala kalendarza `calendarEventModal`.
-10. **Testy na prawdziwym kodzie:** funkcje domenowe (pilność, dni robocze, okresy raportów, zmiany terminów) są wczytywane bezpośrednio z `release/Fokus.html` (`tests/load-fokus.mjs`), a nie kopiowane do testów.
-9. **Bezpieczne migracje schematu:** kompatybilność z kluczami v3 (`peopleDictionary`, `timeSessions`, `waitingFor` obiektowe vs płaskie) oraz automatyczna inicjalizacja `calendarEvents`.
+9. **Bezpieczne migracje schematu:** kompatybilność z kluczami v3 (`peopleDictionary`, `timeSessions`, `waitingFor` obiektowe vs płaskie), automatyczna inicjalizacja `calendarEvents` i `savedTaskViews`, zgodność narzędzia `fokus-migracja-statusow.html` z mapowaniem w aplikacji.
+10. **Testy na prawdziwym kodzie:** funkcje domenowe (pilność, terminy, tworzenie zadań, filtry, okresy raportów, kwadranse w kalendarzu) są wczytywane bezpośrednio z `release/Fokus.html` (`tests/load-fokus.mjs`), a nie kopiowane do testów.
 
 ---
 
@@ -123,7 +125,10 @@ Przed zatwierdzeniem jakiejkolwiek zmiany w kodzie upewnij się, że:
 - [ ] Wygląd został przetestowany zarówno w **Motywie Jasnym (`#F5F5F7`)**, jak i w **Motywie Ciemnym (`#000000` / `#1C1C1E`)**.
 - [ ] Wyszukiwarka osób nadal obsługuje ukryte aliasy (`aliases[]`), a w zadaniach zapisywane jest wyłącznie `personId`.
 - [ ] Zmiana `dueDate`, `urgencyTag` lub `importance` przechodzi wyłącznie przez `applyTaskPriorityChanges()` (Dupochron) — `originalDueDate` zapisuje się przy pierwszym nadaniu daty i nigdy nie jest nadpisywane, a każde zdarzenie trafia do `auditLog[]`.
-- [ ] Algorytm pilności uwzględnia dni robocze, weekendy, polskie święta państwowe oraz urlopy użytkownika.
+- [ ] Kwadrant macierzy zależy tylko od `urgencyTag` / `isAsap` / `importance`; odliczanie terminu liczy dni robocze (weekendy, polskie święta, urlopy).
+- [ ] Nowe zadanie (formularz główny i PiP) powstaje wyłącznie przez `createTask()`; brak wybranej osoby / kategorii = puste pole, „Dodaj do Mój Dzień” domyślnie odznaczone.
+- [ ] Okienko PiP ma te same możliwości co formularz główny (wyszukiwanie osób po aliasach, dodawanie osoby, ASAP, cykliczność) i nie używa `confirm()`.
+- [ ] Godziny i czas trwania spotkań są pełnymi kwadransami (krok 15 min).
 - [ ] Spotkania w Kalendarzu prawidłowo pomniejszają dostępny budżet skupienia ALPEN (5h) na kafelku 02.
 - [ ] Stoper Pomodoro po dojściu do `00:00` nie zatrzymuje się, lecz przechodzi w tryb `OVERTIME (+00:01...)`.
 - [ ] Wszelkie operacje na datach używają lokalnych komponentów kalendarzowych (`getTodayISO()`, `addDaysISO()`, `formatLocalYMD()`), aby uniknąć przesunięć stref czasowych UTC.
@@ -142,6 +147,10 @@ Dawne pliki `docs/SPECYFIKACJA_TECHNICZNA.md`, `docs/TESTS.md`, `Fokus_naprawa_p
 * **Raporty:** okresy kalendarzowe `Dzień` / `Tydzień` (pn–pt) / `Miesiąc` / `Kwartał` / `Cała historia` z przyciskami ‹ › do poprzedniego i kolejnego okresu (bez wychodzenia w przyszłość). Zawartość: wykonane zadania, czas skupienia, punktualność względem `originalDueDate`, liczba zmian terminów; czas wg osób i kategorii; ranking zadań; rejestr przesunięć (Dupochron); dziennik sesji; eksport CSV. Plik `fokus-db.json` ma się nadawać do bezpośredniego podpięcia w Power BI.
 * **Kalendarz:** spotkania (także cykliczne) pomniejszają budżet ALPEN; urlop / dzień wolny = 0 h skupienia i nie jest dniem roboczym w algorytmie pilności.
 * **Skróty:** `N` nowe zadanie (Enter w tytule = zapis), `1–8` widoki, `Esc` zamyka modal.
+* **Formularz zadania (decyzje 2026-12-01):** osoba „dla kogo” i kategoria są opcjonalne — brak wyboru zapisuje puste pole (w raportach „Bez osoby” / „Bez kategorii”), nigdy pierwszą pozycję z listy. „Dodaj do Mój Dzień” domyślnie odznaczone (Ivy Lee: świadomy wybór).
+* **Lista „Wszystkie zadania”:** filtry wielokrotnego wyboru (status, termin, pilność, ważność, osoba, kategoria), sortowanie po terminie/odliczaniu oraz zapisane widoki (`db.savedTaskViews`, przechowywane w pliku bazy).
+* **Kalendarz:** godziny i czas trwania spotkań w pełnych kwadransach (pole wygląda jak zwykłe pole godziny `--:--`, lista wyboru ma tylko minuty 00/15/30/45, wpisana ręcznie godzina jest zaokrąglana); zmiana początku przesuwa koniec z zachowaniem czasu trwania; koniec musi być po początku.
+* **Wykonane kroki milowe:** ustawienie w Ustawieniach (`completedStepsMode`: domyślnie „Zwiń na dole”, „Przenieś na koniec”, „Bez zmian”), wspólne dla Kafelka 01 i PiP. Kolejność kroków w danych nigdy się nie zmienia (tylko wyświetlanie), więc odznaczony krok wraca na swoje miejsce; odhaczony krok zostaje ~1,5 s na miejscu; pierwszy niewykonany krok jest wyróżniony jako „następny krok”.
 * **Usuwanie zadań:** zadanie bez historii (tylko wpis o utworzeniu, brak sesji) można usunąć; zadanie z historią lub sesjami można wyłącznie porzucić (`DROPPED` z powodem).
 * **Przełączanie stopera:** gdy trwa sesja innego zadania, użytkownik wybiera: zapisz czas i przełącz / odrzuć czas i przełącz / zostań. Czas zawsze trafia do zadania, dla którego był mierzony.
 * **Dodatkowe motywy kolorystyczne** (ustawienia) są opcjonalne; domyślny jest motyw neutralny zgodny z paletą z §2.3.

@@ -282,7 +282,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="relative">
           <label class="block text-[11px] text-zinc-400 font-medium mb-1.5">
-            2. Dla kogo? <span class="text-zinc-400/70 font-normal">(wpisz np. gp, szef, tomek)</span>
+            2. Dla kogo? <span class="text-zinc-400/70 font-normal">(wpisz np. gp, szef, tomek · puste = bez osoby)</span>
           </label>
           <input id="tmPersonSearch" type="text" autocomplete="off"
             placeholder="Szukaj osoby lub aliasu... (opcjonalnie)"
@@ -300,16 +300,20 @@
         </div>
       </div>
 
-      <!-- 3. JAK PILNE (Tag + Deadline podbijający wg reguły MAX) & 4. JAK WAŻNE -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <!-- 3. JAK PILNE (Pilne / Niepilne + ASAP) · Deadline (tylko odliczanie) · 4. JAK WAŻNE (Ważne / Nieważne) -->
+      <div class="grid grid-cols-1 sm:grid-cols-[1.5fr_1fr_1fr] gap-3">
         <div>
-          <label class="block text-[11px] text-zinc-400 font-medium mb-1.5">3. Tag pilności</label>
-          <select id="tmUrgencyTag" class="w-full text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
-            <option value="ASAP">● ASAP (Dziś)</option>
-            <option value="HIGH">● Wysoka (Ten tydzień)</option>
-            <option value="NORMAL" selected>● Standard</option>
-            <option value="LAST">○ Last (Może poczekać)</option>
-          </select>
+          <label class="block text-[11px] text-zinc-400 font-medium mb-1.5">3. Pilność</label>
+          <div class="flex items-center gap-1.5">
+            <select id="tmUrgencyTag" class="flex-1 min-w-0 text-xs px-3 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
+              <option value="URGENT">● Pilne</option>
+              <option value="NOT_URGENT" selected>○ Niepilne</option>
+            </select>
+            <input type="hidden" id="tmIsAsap" value="false" />
+            <button type="button" id="tmAsapBtn" onclick="toggleFormAsap(document, 'tm')" aria-pressed="false"
+              title="ASAP — zadanie nagłe, do zrobienia natychmiast"
+              class="asap-toggle shrink-0 px-3 py-2.5 rounded-2xl text-[11px] font-semibold bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 text-zinc-500 transition">ASAP</button>
+          </div>
         </div>
 
         <div>
@@ -321,10 +325,8 @@
         <div>
           <label class="block text-[11px] text-zinc-400 font-medium mb-1.5">4. Jak ważne?</label>
           <select id="tmImportance" class="w-full text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
-            <option value="CRITICAL">Krytyczne (Strategia)</option>
-            <option value="HIGH" selected>Ważne</option>
-            <option value="NORMAL">Standardowe (Operacyjne)</option>
-            <option value="LOW">Niskie</option>
+            <option value="IMPORTANT" selected>Ważne</option>
+            <option value="NOT_IMPORTANT">Nieważne</option>
           </select>
         </div>
       </div>
@@ -359,7 +361,7 @@
 
         <div class="pt-5">
           <label class="flex items-center gap-2.5 text-xs cursor-pointer select-none">
-            <input id="tmInMyDay" type="checkbox" checked class="w-4 h-4 rounded accent-zinc-900 dark:accent-white" />
+            <input id="tmInMyDay" type="checkbox" class="w-4 h-4 rounded accent-zinc-900 dark:accent-white" />
             <span>Dodaj do „Mój Dzień” (max 6)</span>
           </label>
         </div>
@@ -529,21 +531,23 @@
           <input id="dpNewDate" type="date" class="w-full text-xs px-3.5 py-2 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 font-mono focus:outline-none" />
         </div>
         <div>
-          <label class="block text-[11px] text-zinc-400 mb-1">Tag pilności</label>
-          <select id="dpNewUrgency" class="w-full text-xs px-3.5 py-2 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
-            <option value="ASAP">● ASAP (Dziś)</option>
-            <option value="HIGH">● Wysoka</option>
-            <option value="NORMAL">● Standard</option>
-            <option value="LAST">○ Last</option>
-          </select>
+          <label class="block text-[11px] text-zinc-400 mb-1">Pilność</label>
+          <div class="flex items-center gap-1.5">
+            <select id="dpNewUrgency" class="flex-1 min-w-0 text-xs px-3 py-2 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
+              <option value="URGENT">● Pilne</option>
+              <option value="NOT_URGENT">○ Niepilne</option>
+            </select>
+            <input type="hidden" id="dpIsAsap" value="false" />
+            <button type="button" id="dpAsapBtn" onclick="toggleFormAsap(document, 'dp')" aria-pressed="false"
+              title="ASAP — zadanie nagłe, do zrobienia natychmiast"
+              class="asap-toggle shrink-0 px-2.5 py-2 rounded-2xl text-[10px] font-semibold bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 text-zinc-500 transition">ASAP</button>
+          </div>
         </div>
         <div>
           <label class="block text-[11px] text-zinc-400 mb-1">Ważność zadania</label>
           <select id="dpNewImportance" class="w-full text-xs px-3.5 py-2 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
-            <option value="CRITICAL">Krytyczne</option>
-            <option value="HIGH">Ważne</option>
-            <option value="NORMAL">Standardowe</option>
-            <option value="LOW">Niskie</option>
+            <option value="IMPORTANT">Ważne</option>
+            <option value="NOT_IMPORTANT">Nieważne</option>
           </select>
         </div>
       </div>
@@ -760,13 +764,27 @@
       <div class="grid grid-cols-2 gap-3" id="cemTimeBlock">
         <div class="space-y-1.5">
           <label class="block text-[11px] text-zinc-400 font-medium">Godzina rozpoczęcia</label>
-          <input id="cemStartTime" type="time" onchange="onCemTimeChange()"
-            class="w-full text-xs font-mono px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+          <div class="relative" data-cem-timepicker="start">
+            <input id="cemStartTime" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="--:--"
+              onclick="openCemTimePicker('start')" onfocus="openCemTimePicker('start')"
+              onkeydown="onCemTimeKeydown(event, 'start')" onchange="onCemTimeTyped('start')"
+              class="w-full text-xs font-mono px-3.5 py-2.5 pr-10 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 placeholder-[#1D1D1F] dark:placeholder-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+            <button type="button" tabindex="-1" onclick="openCemTimePicker('start')" aria-label="Wybierz godzinę"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-300"><svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+            <div id="cemStartTimePicker" class="hidden absolute left-0 top-full mt-1 z-40"></div>
+          </div>
         </div>
         <div class="space-y-1.5">
           <label class="block text-[11px] text-zinc-400 font-medium">Godzina zakończenia</label>
-          <input id="cemEndTime" type="time" onchange="onCemTimeChange()"
-            class="w-full text-xs font-mono px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+          <div class="relative" data-cem-timepicker="end">
+            <input id="cemEndTime" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="--:--"
+              onclick="openCemTimePicker('end')" onfocus="openCemTimePicker('end')"
+              onkeydown="onCemTimeKeydown(event, 'end')" onchange="onCemTimeTyped('end')"
+              class="w-full text-xs font-mono px-3.5 py-2.5 pr-10 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 placeholder-[#1D1D1F] dark:placeholder-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+            <button type="button" tabindex="-1" onclick="openCemTimePicker('end')" aria-label="Wybierz godzinę"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-300"><svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+            <div id="cemEndTimePicker" class="hidden absolute left-0 top-full mt-1 z-40"></div>
+          </div>
         </div>
       </div>
 
@@ -796,7 +814,7 @@
           <button type="button" onclick="setCalendarDuration(120)" class="cem-dur-btn px-2.5 py-1 rounded-xl text-xs bg-[#F5F5F7] dark:bg-[#2C2C2E]">2h</button>
         </div>
         <div class="flex items-center gap-2 pt-1">
-          <input id="cemDurationMinutes" type="number" min="5" max="480" step="5" value="60"
+          <input id="cemDurationMinutes" type="number" min="15" max="480" step="15" value="60" onchange="onCemDurationInput(this)"
             class="w-24 text-xs font-mono px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
           <span class="text-xs text-zinc-400">minut (odejmowane od 300 min skupienia ALPEN)</span>
         </div>
@@ -1219,6 +1237,35 @@
         </div>
       </div>
 
+      <!-- Wykonane kroki milowe -->
+      <div class="space-y-3 pt-3 border-t border-black/5 dark:border-white/5" id="settingsStepsModeSection">
+        <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Wykonane kroki milowe</label>
+        <div class="space-y-2">
+          <label class="flex items-start gap-3 p-3 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/40 cursor-pointer">
+            <input type="radio" name="settingsStepsMode" value="COLLAPSE" onchange="setCompletedStepsMode(this.value)" class="mt-0.5 w-4 h-4 accent-blue-600 cursor-pointer" />
+            <div class="space-y-0.5">
+              <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Zwiń na dole (zalecane)</div>
+              <div class="text-[11px] text-zinc-400">Do zrobienia zostają na górze; wykonane chowają się w linii „✓ Wykonane (N)”, którą można rozwinąć</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-3 p-3 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/40 cursor-pointer">
+            <input type="radio" name="settingsStepsMode" value="END" onchange="setCompletedStepsMode(this.value)" class="mt-0.5 w-4 h-4 accent-blue-600 cursor-pointer" />
+            <div class="space-y-0.5">
+              <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Przenieś na koniec</div>
+              <div class="text-[11px] text-zinc-400">Wykonane kroki są widoczne, przekreślone, pod krokami do zrobienia</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-3 p-3 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/40 cursor-pointer">
+            <input type="radio" name="settingsStepsMode" value="KEEP" onchange="setCompletedStepsMode(this.value)" class="mt-0.5 w-4 h-4 accent-blue-600 cursor-pointer" />
+            <div class="space-y-0.5">
+              <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Bez zmian</div>
+              <div class="text-[11px] text-zinc-400">Kroki zostają na swoich miejscach</div>
+            </div>
+          </label>
+        </div>
+        <p class="text-[11px] text-zinc-400">Dotyczy Kafelka 01 i pływającego okienka. Odhaczony krok zostaje chwilę na miejscu, a odznaczony zawsze wraca na swoją pozycję. Pasek postępu liczy wszystkie kroki.</p>
+      </div>
+
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-black/5 dark:border-white/5">
         <button type="button" onclick="closeModal('settingsModal')" class="theme-accent-btn px-5 py-2 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] hover:opacity-90 transition">
           Gotowe
@@ -1265,6 +1312,7 @@
       pageThemeColor: 'NEUTRAL',
       customPageThemeColor: '#3B82F6',
       chimeVolume: 80,            // Głośność powiadomienia dźwiękowego (0 - 100%)
+      completedStepsMode: 'COLLAPSE', // Wykonane kroki: 'COLLAPSE' (zwiń na dole) | 'END' (na koniec) | 'KEEP' (bez zmian)
       notificationsEnabled: true, // Powiadomienia systemowe Chrome/OS
       titleTimerEnabled: true,    // Zegar w tytule karty przeglądarki
       pipEnabled: true,           // Pływające okno Always-on-Top (PiP)
@@ -1289,7 +1337,8 @@
         { id: 'cat_wlasne', name: 'Praca własna / Organizacja', colorHex: '#64748B' }
       ],
       tasks: [],
-      timeLogs: []
+      timeLogs: [],
+      savedTaskViews: []          // Zapisane widoki listy „Wszystkie zadania” (filtry + sortowanie)
     };
 
     let db = loadDatabase();
@@ -1432,6 +1481,11 @@
       if (t.inMyDay !== undefined) t.isMyDay = !!t.inMyDay;
       if (t.isMyDay !== undefined) t.inMyDay = !!t.isMyDay;
       if (t.originalDueDate === undefined) t.originalDueDate = t.dueDate || null;
+      // Skala v5: stare ASAP → flaga isAsap + Pilne; 4 poziomy pilności/ważności → 2 (kwadrant macierzy bez zmian)
+      if (t.urgencyTag === 'ASAP') t.isAsap = true;
+      if (typeof t.isAsap !== 'boolean') t.isAsap = false;
+      t.urgencyTag = normalizeUrgencyTag(t.urgencyTag);
+      t.importance = normalizeImportance(t.importance);
       if (!t.createdAtISO && t.createdAt) t.createdAtISO = t.createdAt;
       if (!t.createdAt && t.createdAtISO) t.createdAt = t.createdAtISO;
       if (!t.completedAtISO && t.completedAt) t.completedAtISO = t.completedAt;
@@ -1470,6 +1524,7 @@
       if (!data.pageThemeColor) data.pageThemeColor = 'NEUTRAL';
       if (!data.customPageThemeColor) data.customPageThemeColor = '#3B82F6';
       if (typeof data.chimeVolume !== 'number') data.chimeVolume = 80;
+      if (!['COLLAPSE', 'END', 'KEEP'].includes(data.completedStepsMode)) data.completedStepsMode = 'COLLAPSE';
       if (typeof data.notificationsEnabled !== 'boolean') data.notificationsEnabled = true;
       if (typeof data.titleTimerEnabled !== 'boolean') data.titleTimerEnabled = true;
       if (typeof data.pipEnabled !== 'boolean') data.pipEnabled = true;
@@ -1479,6 +1534,7 @@
         data.categories.push({ id: 'cat_wlasne', name: 'Praca własna / Organizacja', colorHex: '#64748B' });
       }
 
+      if (!Array.isArray(data.savedTaskViews)) data.savedTaskViews = [];
       if (!data.calendarEvents || !Array.isArray(data.calendarEvents)) {
         data.calendarEvents = JSON.parse(JSON.stringify(DEFAULT_DB.calendarEvents || []));
       }
@@ -1500,6 +1556,7 @@
           if (prefs.card1Tab) db.card1Tab = prefs.card1Tab;
           if (prefs.reportPeriod) db.reportPeriod = normalizeReportPeriod(prefs.reportPeriod);
           if (typeof prefs.chimeVolume === 'number') db.chimeVolume = prefs.chimeVolume;
+          if (['COLLAPSE', 'END', 'KEEP'].includes(prefs.completedStepsMode)) db.completedStepsMode = prefs.completedStepsMode;
           if (typeof prefs.pipEnabled === 'boolean') db.pipEnabled = prefs.pipEnabled;
           if (typeof prefs.pipAutoOpen === 'boolean') db.pipAutoOpen = prefs.pipAutoOpen;
           if (prefs.matrixFilter) matrixFilter = { ...matrixFilter, ...prefs.matrixFilter };
@@ -1518,6 +1575,7 @@
           card1Tab: db.card1Tab,
           reportPeriod: db.reportPeriod,
           chimeVolume: typeof db.chimeVolume === 'number' ? db.chimeVolume : 80,
+          completedStepsMode: db.completedStepsMode || 'COLLAPSE',
           pipEnabled: db.pipEnabled !== false,
           pipAutoOpen: db.pipAutoOpen !== false,
           matrixFilter: {
@@ -2020,62 +2078,160 @@
     }
 
     // =========================================================================
-    // ALGORYTM EFEKTYWNEJ PILNOŚCI (REGUŁA MAX: DNI ROBOCZE & DEADLINE vs TAG)
+    // SKALA EISENHOWERA: Pilne / Niepilne (+ flaga ASAP) oraz Ważne / Nieważne
+    // - Kwadrant macierzy wynika WYŁĄCZNIE z atrybutów zadania (urgencyTag, isAsap, importance).
+    // - Termin (dueDate) NIE zmienia atrybutów — pokazujemy go jako odliczanie dni roboczych.
+    // - Stare wartości (ASAP/HIGH/NORMAL/LAST, CRITICAL/HIGH/NORMAL/LOW) są mapowane przy odczycie.
     // =========================================================================
-    const URGENCY_WEIGHT = { LAST: 1, NORMAL: 2, HIGH: 3, ASAP: 4 };
-    const URGENCY_LABEL = {
-      ASAP: 'ASAP (Dziś)',
-      HIGH: 'Wysoka',
-      NORMAL: 'Standard',
-      LAST: 'Last'
+    const URGENCY_OPTIONS = [
+      { value: 'URGENT', label: 'Pilne' },
+      { value: 'NOT_URGENT', label: 'Niepilne' }
+    ];
+    const IMPORTANCE_OPTIONS = [
+      { value: 'IMPORTANT', label: 'Ważne' },
+      { value: 'NOT_IMPORTANT', label: 'Nieważne' }
+    ];
+    const LEGACY_URGENCY_MAP = {
+      URGENT: 'URGENT', NOT_URGENT: 'NOT_URGENT',
+      ASAP: 'URGENT', HIGH: 'URGENT', NORMAL: 'NOT_URGENT', STANDARD: 'NOT_URGENT', LAST: 'NOT_URGENT'
     };
+    const LEGACY_IMPORTANCE_MAP = {
+      IMPORTANT: 'IMPORTANT', NOT_IMPORTANT: 'NOT_IMPORTANT',
+      CRITICAL: 'IMPORTANT', HIGH: 'IMPORTANT', NORMAL: 'NOT_IMPORTANT', LOW: 'NOT_IMPORTANT'
+    };
+    const URGENCY_LABEL = { ASAP: 'ASAP', URGENT: 'Pilne', NOT_URGENT: 'Niepilne' };
 
-    function computeEffectiveUrgency(task, calendarEvents = (typeof db !== 'undefined' ? db.calendarEvents : [])) {
-      const tagWeight = URGENCY_WEIGHT[task.urgencyTag] || 2;
-      let dateWeight = 1;
-      let daysLeft = null;
+    function normalizeUrgencyTag(value) {
+      return LEGACY_URGENCY_MAP[value] || 'NOT_URGENT';
+    }
 
-      if (task.dueDate) {
-        const todayISO = getTodayISO();
-        const freeDays = getCombinedFreeDays(calendarEvents);
-        daysLeft = countBusinessDays(todayISO, task.dueDate, freeDays);
-        if (daysLeft <= 1) dateWeight = 4;       // Dziś, jutro robocze lub po terminie -> ASAP (§1.3 i §2.3)
-        else if (daysLeft <= 3) dateWeight = 3;  // 2-3 dni robocze -> Wysoka (HIGH)
-        else if (daysLeft <= 7) dateWeight = 2;  // 4-7 dni roboczych -> Standard (NORMAL)
-        else dateWeight = 1;                     // > 7 dni roboczych -> Last (LAST)
-      }
+    function normalizeImportance(value) {
+      return LEGACY_IMPORTANCE_MAP[value] || 'NOT_IMPORTANT';
+    }
 
-      const maxWeight = Math.max(tagWeight, dateWeight);
-      const level = Object.keys(URGENCY_WEIGHT).find(k => URGENCY_WEIGHT[k] === maxWeight) || 'NORMAL';
-      const boostedByDate = dateWeight > tagWeight;
+    // Etykieta dowolnej (także historycznej) wartości pilności / ważności — do wyświetlania Dupochronu
+    function getUrgencyLabel(value) {
+      if (value === 'ASAP') return 'ASAP';
+      return URGENCY_LABEL[normalizeUrgencyTag(value)] + (LEGACY_URGENCY_MAP[value] && !URGENCY_LABEL[value] ? ` (dawniej ${value})` : '');
+    }
 
+    function getImportanceLabel(value) {
+      const norm = normalizeImportance(value);
+      const label = norm === 'IMPORTANT' ? 'Ważne' : 'Nieważne';
+      return label + (value && value !== norm && LEGACY_IMPORTANCE_MAP[value] ? ` (dawniej ${value})` : '');
+    }
+
+    // Pozycja zadania w macierzy — czysta funkcja domenowa (bez dat)
+    function getTaskPriority(task) {
+      const isAsap = !!(task && task.isAsap);
+      const isUrgent = isAsap || normalizeUrgencyTag(task && task.urgencyTag) === 'URGENT';
+      const isImportant = normalizeImportance(task && task.importance) === 'IMPORTANT';
+      const level = isAsap ? 'ASAP' : (isUrgent ? 'URGENT' : 'NOT_URGENT');
       return {
         level,
-        weight: maxWeight,
-        boostedByDate,
-        daysLeft,
-        isUrgentForMatrix: maxWeight >= 3,
-        isImportantForMatrix: task.importance === 'CRITICAL' || task.importance === 'HIGH' || task.importance === 'IMPORTANT'
+        weight: isAsap ? 3 : (isUrgent ? 2 : 1),
+        isAsap,
+        isUrgent,
+        isImportant,
+        quadrant: isUrgent ? (isImportant ? 1 : 3) : (isImportant ? 2 : 4)
       };
+    }
+
+    // Odliczanie do terminu w dniach roboczych (święta, weekendy, urlopy) — tylko wizualizacja
+    // tone: 'overdue' | 'critical' (≤1 dzień rob.) | 'soon' (2–3) | 'later' (>3) | 'closed' | 'none'
+    function getDeadlineInfo(task, todayISO = getTodayISO(), freeDays = null) {
+      if (!task || !task.dueDate) {
+        return { hasDue: false, daysLeft: null, tone: 'none', bucket: 'NONE', text: '', label: '—' };
+      }
+      const dateLabel = formatDateShort(task.dueDate);
+      if (task.status === 'DONE' || task.status === 'DROPPED') {
+        return { hasDue: true, daysLeft: null, tone: 'closed', bucket: 'CLOSED', text: '', label: dateLabel };
+      }
+      const daysLeft = countBusinessDays(todayISO, task.dueDate, freeDays || getCombinedFreeDays());
+      const plural = n => (n === 1 ? 'dzień rob.' : 'dni rob.');
+      let tone, text, bucket;
+      if (task.dueDate < todayISO) {
+        const n = Math.abs(daysLeft || 0);
+        tone = 'overdue';
+        bucket = 'OVERDUE';
+        text = n > 0 ? `po terminie ${n} ${plural(n)}` : 'po terminie';
+      } else if (task.dueDate === todayISO) {
+        tone = 'critical'; bucket = 'D0_1'; text = 'dziś';
+      } else if (daysLeft <= 0) {
+        tone = 'critical'; bucket = 'D0_1'; text = 'termin w dzień wolny';
+      } else if (daysLeft === 1) {
+        tone = 'critical'; bucket = 'D0_1';
+        text = task.dueDate === addDaysISO(1) ? 'jutro' : 'za 1 dzień rob.';
+      } else if (daysLeft <= 3) {
+        tone = 'soon'; bucket = 'D2_3'; text = `za ${daysLeft} ${plural(daysLeft)}`;
+      } else {
+        tone = 'later'; bucket = daysLeft <= 10 ? 'D4_10' : 'LATER'; text = `za ${daysLeft} ${plural(daysLeft)}`;
+      }
+      return { hasDue: true, daysLeft, tone, bucket, text, label: `${dateLabel} · ${text}` };
+    }
+
+    const DEADLINE_TONE_CLASS = {
+      overdue: 'text-rose-500 font-semibold',
+      critical: 'text-rose-500 font-medium',
+      soon: 'text-amber-500 font-medium',
+      later: 'text-zinc-500 dark:text-zinc-400',
+      closed: 'text-zinc-400',
+      none: 'text-zinc-400'
+    };
+
+    const DEADLINE_BUCKETS = [
+      { value: 'OVERDUE', label: 'Po terminie' },
+      { value: 'D0_1', label: 'Dziś / jutro (≤1 dzień rob.)' },
+      { value: 'D2_3', label: '2–3 dni rob.' },
+      { value: 'D4_10', label: '4–10 dni rob.' },
+      { value: 'LATER', label: 'Później (>10 dni rob.)' },
+      { value: 'NONE', label: 'Bez terminu' }
+    ];
+
+    function renderDeadlineBadge(task, extraClass = '') {
+      const info = getDeadlineInfo(task);
+      if (!info.hasDue) return '';
+      return `<span class="font-mono text-[11px] whitespace-nowrap ${DEADLINE_TONE_CLASS[info.tone]} ${extraClass}" title="Termin: ${task.dueDate}">${escapeHtml(info.label)}</span>`;
     }
 
     function getUrgencyDotClass(level) {
       if (level === 'ASAP') return 'bg-rose-500';
-      if (level === 'HIGH') return 'bg-amber-400';
-      if (level === 'NORMAL') return 'bg-blue-400/70';
+      if (level === 'URGENT') return 'bg-amber-400';
       return 'bg-zinc-300 dark:bg-zinc-600';
     }
 
     function getPerson(personId) {
-      const p = db.people.find(x => x.id === personId);
+      const p = personId ? db.people.find(x => x.id === personId) : null;
       if (p) return p;
-      return { id: personId || 'unknown', canonicalName: 'Nieprzypisane', aliases: [], roleOrDept: '' };
+      return { id: personId || '', canonicalName: personId ? 'Nieznana osoba' : 'Bez osoby', aliases: [], roleOrDept: '', isPlaceholder: true };
     }
 
     function getCategory(catId) {
-      const c = db.categories.find(x => x.id === catId);
+      const c = catId ? db.categories.find(x => x.id === catId) : null;
       if (c) return c;
-      return { id: catId || 'unknown', name: 'Ogólne', colorHex: '#9CA3AF' };
+      return { id: catId || '', name: catId ? 'Nieznana kategoria' : 'Bez kategorii', colorHex: '#D4D4D8', isPlaceholder: true };
+    }
+
+    // Wartości w historii zmian są nienaruszalne (append-only) — tłumaczymy je tylko przy wyświetlaniu
+    function formatAuditValue(log, value) {
+      if (value === undefined || value === null) return '';
+      if (log && log.changeType === 'URGENCY_CHANGED') return getUrgencyLabel(value);
+      if (log && log.changeType === 'IMPORTANCE_CHANGED') return getImportanceLabel(value);
+      return String(value);
+    }
+
+    // Oznaczenia ASAP: wpisy ASAP_SET z Dupochronu; zadania ASAP bez wpisu (np. po migracji) liczone od daty utworzenia
+    function getAsapMarks(tasks) {
+      const marks = [];
+      (tasks || []).forEach(t => {
+        const sets = (t.auditLog || []).filter(l => l.changeType === 'ASAP_SET');
+        if (sets.length) {
+          sets.forEach(l => marks.push({ task: t, timestamp: l.timestamp, personId: l.initiatedByPersonId || null, inferred: false }));
+        } else if (t.isAsap) {
+          marks.push({ task: t, timestamp: t.createdAt || t.createdAtISO || null, personId: t.requesterPersonId || t.personId || null, inferred: true });
+        }
+      });
+      return marks;
     }
 
     function formatMinutes(mins) {
@@ -3101,222 +3257,128 @@
       ctx.fillRect(24, 215, (w - 48) * pct, 8);
     }
 
-    function completeActiveTaskFromPiP() {
-      const activeTask = getActiveMyDayTask();
-      if (!activeTask) return;
-
-      const hasProgress = timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
-      if (hasProgress) {
-        const elapsedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-        const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
-        const otMin = Math.round(timer.overtimeSeconds / 60);
-        const totalMin = timer.isOvertime ? (timer.plannedMinutes + otMin) : elapsedMin;
-        const saveOld = confirm(`Czy chcesz zapisać zmierzony czas sesji Pomodoro (${totalMin} min) dla tego zadania przed jego ukończeniem?`);
-        if (saveOld) {
-          savePomodoroSessionDirect(totalMin, timer.plannedMinutes, otMin, timer.sessionStartedAt || new Date().toISOString());
+    // Pytanie wyświetlane WEWNĄTRZ okienka PiP (okna confirm() pojawiałyby się w ukrytej karcie głównej)
+    function pipAsk({ title, message, buttons }) {
+      return new Promise(resolve => {
+        if (!pipWindow || pipWindow.closed) {
+          resolve(confirm(message) ? buttons[0].value : (buttons[1] ? buttons[1].value : null));
+          return;
         }
-      }
+        pipState.view = 'ASK';
+        pipState.askInfo = { title, message, buttons, resolve };
+        renderPiPContent();
+      });
+    }
 
-      // Zresetuj stan stopera po ukończeniu zadania
-      clearInterval(timer.intervalId);
-      timer.running = false;
-      timer.isOvertime = false;
-      timer.overtimeSeconds = 0;
-      timer.chimePlayed = false;
-      timer.sessionStartedAt = null;
-      timer.targetEndTimestamp = null;
+    // Jeśli stoper mierzy czas TEGO zadania — zapytaj, co z nim zrobić. Zwraca false, gdy użytkownik anulował.
+    async function settleTimerBeforeLeavingTask(task, actionLabel) {
+      if (!task || timer.taskId !== task.id || !timerHasWork()) return true;
+      const m = getCurrentTimerMeasurement();
+      const choice = await pipAsk({
+        title: actionLabel,
+        message: `Stoper zmierzył ${m.totalMin} min dla „${task.title}”. Co zrobić z tym czasem?`,
+        buttons: [
+          { label: `Zapisz ${m.totalMin} min i kontynuuj`, value: 'SAVE', primary: true },
+          { label: 'Kontynuuj bez zapisu czasu', value: 'DISCARD' },
+          { label: 'Anuluj', value: 'CANCEL' }
+        ]
+      });
+      if (choice === 'CANCEL' || choice === null) {
+        pipState.view = 'TIMER';
+        renderPiPContent();
+        return false;
+      }
+      if (choice === 'SAVE') {
+        savePomodoroSessionDirect(m.totalMin, timer.plannedMinutes, m.overtimeMin, m.startedAtIso, null, task.id);
+      }
+      resetTimerForTask(null);
       try { localStorage.removeItem(POMODORO_STORAGE_KEY); } catch (e) {}
       savePomodoroState();
+      return true;
+    }
 
-      const taskTitle = activeTask.title;
-      completeTask(activeTask.id);
-
+    function selectNextMyDayTaskAfterPiPAction() {
       const remaining = getMyDayTasks();
       if (remaining.length > 0) {
         selectTaskForCard01(remaining[0].id);
-        timer.taskId = remaining[0].id;
         pipLastTaskId = remaining[0].id;
       } else {
-        timer.taskId = null;
+        if (!timerHasWork()) timer.taskId = null;
         pipLastTaskId = null;
       }
+    }
 
+    async function completeActiveTaskFromPiP() {
+      if (!ensureDbFromPiP()) return;
+      const activeTask = getActiveMyDayTask();
+      if (!activeTask) return;
+      if (!(await settleTimerBeforeLeavingTask(activeTask, 'Ukończenie zadania'))) return;
+
+      const taskTitle = activeTask.title;
+      completeTask(activeTask.id);
+      selectNextMyDayTaskAfterPiPAction();
+
+      pipState.view = 'TIMER';
       showPiPNotice(`✓ Ukończono zadanie: ${taskTitle}`);
       renderPiPContent();
     }
 
-    function switchActiveTaskToWaitingFromPiP(personId, reason, followUpDate) {
+    async function switchActiveTaskToWaitingFromPiP(personId, reason, followUpDate) {
+      if (!ensureDbFromPiP()) return;
       const activeTask = getActiveMyDayTask();
       if (!activeTask) return;
+      if (!(await settleTimerBeforeLeavingTask(activeTask, 'Przeniesienie do „Czekam na”'))) return;
 
-      const hasProgress = timer.running || timer.isOvertime || timer.remainingSeconds < timer.plannedMinutes * 60;
-      if (hasProgress) {
-        const elapsedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-        const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
-        const otMin = Math.round(timer.overtimeSeconds / 60);
-        const totalMin = timer.isOvertime ? (timer.plannedMinutes + otMin) : elapsedMin;
-        const saveOld = confirm(`Czy chcesz zapisać zmierzony czas sesji Pomodoro (${totalMin} min) przed przeniesieniem do „Czekam na”?`);
-        if (saveOld) {
-          savePomodoroSessionDirect(totalMin, timer.plannedMinutes, otMin, timer.sessionStartedAt || new Date().toISOString());
-        }
-      }
-
-      clearInterval(timer.intervalId);
-      timer.running = false;
-      timer.isOvertime = false;
-      timer.overtimeSeconds = 0;
-      timer.chimePlayed = false;
-      timer.sessionStartedAt = null;
-      timer.targetEndTimestamp = null;
-      try { localStorage.removeItem(POMODORO_STORAGE_KEY); } catch (e) {}
-      savePomodoroState();
-
-      const pId = personId || activeTask.requesterPersonId || activeTask.personId || (db.people[0] && db.people[0].id) || 'per_wlasne';
-      const blocker = getPerson(pId);
-      const cleanReason = (reason || '').trim() || 'Oczekiwanie na informację / odpowiedź';
+      const nowIso = new Date().toISOString();
+      const wf = buildWaitingFor(personId || activeTask.requesterPersonId || activeTask.personId || null, reason || 'Oczekiwanie na informację / odpowiedź', followUpDate, nowIso);
+      const blocker = getPerson(wf.personId);
 
       activeTask.status = 'WAITING_FOR';
       activeTask.inMyDay = false;
       activeTask.isMyDay = false;
-      activeTask.waitingForPersonId = pId;
-      activeTask.waitingForReason = cleanReason;
-      activeTask.waitingSince = new Date().toISOString();
-      activeTask.waitingFor = {
-        personId: pId,
-        reason: cleanReason,
-        followUpDate: followUpDate || null,
-        sinceISO: activeTask.waitingSince
-      };
+      activeTask.waitingFor = wf;
+      activeTask.waitingForPersonId = wf.personId;
+      activeTask.waitingForReason = wf.reason;
+      activeTask.waitingSince = wf.sinceISO;
       activeTask.auditLog.unshift({
         id: generateId('log'),
-        timestamp: new Date().toISOString(),
+        timestamp: nowIso,
         changeType: 'STATUS_CHANGED',
         fieldChanged: 'Status',
         oldValue: 'W toku',
-        newValue: `Czekam na: ${blocker ? blocker.canonicalName : pId}`,
-        initiatedByPersonId: pId,
+        newValue: `Czekam na: ${blocker.canonicalName}`,
+        initiatedByPersonId: wf.personId,
         reasonCategory: 'WAITING',
-        reasonComment: cleanReason
+        reasonComment: wf.reason
       });
 
       saveDatabase();
       renderApp();
-
-      const remaining = getMyDayTasks();
-      if (remaining.length > 0) {
-        selectTaskForCard01(remaining[0].id);
-        timer.taskId = remaining[0].id;
-        pipLastTaskId = remaining[0].id;
-      } else {
-        timer.taskId = null;
-        pipLastTaskId = null;
-      }
+      selectNextMyDayTaskAfterPiPAction();
 
       pipState.view = 'TIMER';
-      showPiPNotice(`Przeniesiono do „Czekam na”: ${blocker ? blocker.canonicalName : ''}`);
+      showPiPNotice(`Przeniesiono do „Czekam na”: ${blocker.canonicalName}`);
       renderPiPContent();
     }
 
+    // Okienko PiP nie może zmieniać danych, gdy baza nie jest podłączona (zmiany zniknęłyby po odświeżeniu)
+    function ensureDbFromPiP() {
+      if (isDbWritable()) return true;
+      if (pipWindow && !pipWindow.closed) showPiPNotice('🔒 Baza nie jest podłączona — podłącz plik w głównym oknie');
+      requireDb();
+      return false;
+    }
+
     function createTaskFromPiP(formData) {
-      if (!formData || !formData.title || !formData.title.trim()) {
-        showToast('Wpisz tytuł zadania');
+      if (!ensureDbFromPiP()) return false;
+      const res = createTask({ ...formData, source: 'okienko PiP' });
+      if (res.error) {
+        showPiPNotice(res.error);
         return false;
       }
-      const title = formData.title.trim();
-      const personId = formData.personId || (db.people[0] && db.people[0].id) || 'per_wlasne';
-      const categoryId = formData.categoryId || (db.categories[0] && db.categories[0].id) || 'cat_wlasne';
-      const urgencyTag = formData.urgencyTag || 'NORMAL';
-      let dueDate = formData.dueDate || null;
-      const importance = formData.importance || 'HIGH';
-      const estimatedMinutes = parseInt(formData.estimatedMinutes, 10) || 25;
-      const recurrence = formData.recurrence || 'NONE';
-      let inMyDay = !!formData.inMyDay;
-      const notesAndContext = (formData.notesAndContext || '').trim();
-
-      // Strażnik 1.1: Limit Ivy Lee (max 6 zadań w Mój Dzień)
-      const currentMyDay = getMyDayTasks();
-      let limitExceeded = false;
-      if (inMyDay && currentMyDay.length >= 6) {
-        inMyDay = false;
-        limitExceeded = true;
-      }
-
-      // Opcja Czekam na kogoś
-      const isWaiting = !!formData.isWaiting;
-      let waitingForPersonId = null;
-      let waitingForReason = null;
-      let waitingSince = null;
-      let waitingFor = null;
-
-      if (isWaiting) {
-        waitingForPersonId = formData.waitingPersonId || personId;
-        waitingForReason = (formData.waitingReason || '').trim() || 'Oczekiwanie na informację / akceptację';
-        const followUp = formData.waitingFollowUp || null;
-        waitingSince = new Date().toISOString();
-        waitingFor = {
-          personId: waitingForPersonId,
-          reason: waitingForReason,
-          followUpDate: followUp,
-          sinceISO: waitingSince
-        };
-        inMyDay = false;
-      }
-
-      // Reguła cykliczności SOP
-      let recurrenceRule = null;
-      if (recurrence && recurrence !== 'NONE') {
-        recurrenceRule = {
-          pattern: recurrence === 'MONTHLY' ? 'DAY_OF_MONTH' : (recurrence === 'WEEKLY' ? 'WEEKLY_DAY' : 'STANDARD'),
-          day: 10,
-          weekday: 2,
-          firstDate: dueDate || getTodayISO()
-        };
-      }
-
-      // Rozbicie kroków milowych
-      const rawLines = (formData.milestonesText || '').split('\n').map(s => s.trim()).filter(Boolean);
-      const parsedMilestones = rawLines.map(parseMilestoneLine).filter(Boolean);
-
-      const newTask = {
-        id: generateId('tsk'),
-        title,
-        requesterPersonId: personId,
-        personId,
-        categoryId,
-        urgencyTag,
-        dueDate,
-        originalDueDate: dueDate,
-        importance,
-        estimatedMinutes,
-        recurrence,
-        recurrenceRule,
-        status: isWaiting ? 'WAITING_FOR' : 'TODO',
-        waitingForPersonId: isWaiting ? waitingForPersonId : null,
-        waitingForReason: isWaiting ? waitingForReason : null,
-        waitingSince: isWaiting ? waitingSince : null,
-        waitingFor: isWaiting ? waitingFor : null,
-        inMyDay,
-        isMyDay: inMyDay,
-        myDayOrder: inMyDay ? getMyDayTasks().length + 1 : null,
-        notesAndContext,
-        contextNotes: notesAndContext,
-        milestones: parsedMilestones.map(pm => ({ id: generateId('m'), title: pm.title, isDone: pm.isDone })),
-        checklist: null,
-        createdAt: new Date().toISOString(),
-        createdAtISO: new Date().toISOString(),
-        auditLog: [{
-          id: generateId('log'),
-          timestamp: new Date().toISOString(),
-          changeType: 'CREATED',
-          reasonComment: `Utworzono zadanie${dueDate ? ' (termin: ' + dueDate + ')' : ''}${isWaiting ? ' [Czekam na kogoś]' : ''}`
-        }]
-      };
-      newTask.checklist = newTask.milestones;
-      db.tasks.unshift(newTask);
-
-      if (inMyDay) {
+      const newTask = res.task;
+      if (newTask.inMyDay) {
         selectTaskForCard01(newTask.id);
-        timer.taskId = newTask.id;
         pipLastTaskId = newTask.id;
       }
 
@@ -3324,11 +3386,11 @@
       renderApp();
 
       pipState.view = 'TIMER';
-      if (limitExceeded) {
-        showPiPNotice(`Kolejka Mój Dzień pełna (6/6) – zadanie dodano do Backlogu`);
-      } else if (isWaiting) {
+      if (res.limitExceeded) {
+        showPiPNotice(`Kolejka Mój Dzień pełna (6/6) – zadanie dodano do puli`);
+      } else if (newTask.status === 'WAITING_FOR') {
         showPiPNotice(`Dodano zadanie do „Czekam na”`);
-      } else if (inMyDay) {
+      } else if (newTask.inMyDay) {
         showPiPNotice(`Dodano do Mój Dzień: ${newTask.title}`);
       } else {
         showPiPNotice(`Zapisano zadanie: ${newTask.title}`);
@@ -3354,6 +3416,39 @@
       // =======================================================================
       // WIDOK 1: KOREKTA I ZAPIS SESJI W OKNIE PIP (IN-WINDOW SESSION ADJUSTMENT)
       // =======================================================================
+      if (pipState.view === 'ASK' && pipState.askInfo) {
+        const info = pipState.askInfo;
+        doc.body.innerHTML = `
+          <div class="space-y-4 flex-1 flex flex-col min-h-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}">
+            <div class="pb-2 border-b ${isDark ? 'border-[#2C2C2E]' : 'border-black/5'} flex items-center font-mono text-xs font-semibold select-none">
+              <span style="color: ${db.logoAccentColor || '#10B981'}" class="mr-1 font-bold">&gt;</span>
+              <span class="font-bold">fokus</span>
+              <span class="${isDark ? 'text-zinc-400' : 'text-zinc-500'} font-sans font-normal ml-2">· ${escapeHtml(info.title || 'Pytanie')}</span>
+            </div>
+            <p id="pipAskMessage" class="text-xs leading-relaxed ${isDark ? 'text-zinc-200' : 'text-zinc-700'}">${escapeHtml(info.message)}</p>
+            <div class="space-y-2 mt-auto">
+              ${info.buttons.map((b, i) => `
+                <button type="button" data-ask-index="${i}"
+                  class="w-full py-2.5 px-4 rounded-2xl text-xs font-semibold transition ${b.primary
+                    ? 'bg-emerald-500 text-white hover:opacity-90'
+                    : (isDark ? 'bg-[#2C2C2E] text-zinc-200 hover:bg-[#3A3A3C]' : 'bg-white text-zinc-700 border border-black/5 hover:bg-[#F5F5F7]')}">
+                  ${escapeHtml(b.label)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        doc.querySelectorAll('[data-ask-index]').forEach(btn => {
+          btn.onclick = () => {
+            const b = info.buttons[parseInt(btn.getAttribute('data-ask-index'), 10)];
+            pipState.askInfo = null;
+            pipState.view = 'TIMER';
+            info.resolve(b ? b.value : null);
+          };
+        });
+        return;
+      }
+
       if (pipState.view === 'ADJUST') {
         const info = pipState.adjustInfo || {
           plannedMinutes: timer.plannedMinutes,
@@ -3494,8 +3589,14 @@
           };
         }
         if (discardBtn) {
-          discardBtn.onclick = () => {
-            if (confirm('Czy na pewno chcesz odrzucić tę sesję bez zapisywania w historii?')) {
+          discardBtn.onclick = async () => {
+            const sure = await pipAsk({
+              title: 'Odrzucenie sesji',
+              message: 'Odrzucić zmierzony czas tej sesji bez zapisywania w historii?',
+              buttons: [{ label: 'Odrzuć sesję', value: true, primary: true }, { label: 'Wróć', value: false }]
+            });
+            if (!sure) { pipState.view = 'ADJUST'; renderPiPContent(); return; }
+            {
               clearInterval(timer.intervalId);
               timer.running = false;
               timer.remainingSeconds = timer.plannedMinutes * 60;
@@ -3600,7 +3701,7 @@
       if (pipState.view === 'WAITING_MODAL') {
         const taskToWait = activeTask || db.tasks.find(t => t.id === timer.taskId);
         const taskTitle = taskToWait ? taskToWait.title : 'Zadanie';
-        const defaultPersonId = taskToWait ? (taskToWait.requesterPersonId || taskToWait.personId) : (db.people[0] && db.people[0].id);
+        const defaultPerson = taskToWait ? getPerson(taskToWait.requesterPersonId || taskToWait.personId) : getPerson(null);
 
         doc.body.innerHTML = `
           <div class="space-y-3 flex-1 flex flex-col min-h-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'} overflow-y-auto pr-1">
@@ -3623,14 +3724,14 @@
 
             <div class="p-3.5 rounded-2xl ${isDark ? 'bg-[#2C2C2E]/60 border border-white/10' : 'bg-white border border-black/5 shadow-sm'} space-y-3">
               <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Na kogo czekasz?</label>
-                <select id="pipWfPersonSelect" class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
-                  ${db.people.map(p => `
-                    <option value="${p.id}" ${p.id === defaultPersonId ? 'selected' : ''} class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">
-                      ${escapeHtml(p.canonicalName)}${p.roleOrDept ? ` (${escapeHtml(p.roleOrDept)})` : ''}
-                    </option>
-                  `).join('')}
-                </select>
+                <div class="relative">
+                  <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Na kogo czekasz? <span class="font-normal opacity-70">(alias lub nowa osoba)</span></label>
+                  <input type="text" id="pipWfPersonSearch" autocomplete="off" placeholder="Osoba lub alias..."
+                    value="${defaultPerson.isPlaceholder ? '' : escapeHtml(defaultPerson.canonicalName)}"
+                    class="w-full text-xs py-2 px-2.5 rounded-xl border ${isDark ? 'bg-[#1C1C1E] border-white/10 text-white placeholder-zinc-500' : 'bg-white border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} focus:outline-none" />
+                  <input type="hidden" id="pipWfPersonId" value="${defaultPerson.isPlaceholder ? '' : escapeHtml(defaultPerson.id)}" />
+                  <div id="pipWfPersonDropdown" class="hidden absolute left-0 right-0 mt-1 rounded-xl shadow-xl border ${isDark ? 'bg-[#252528] border-white/10' : 'bg-white border-black/5'} z-30 max-h-40 overflow-y-auto p-1"></div>
+                </div>
               </div>
 
               <div>
@@ -3668,12 +3769,21 @@
         if (cancelBtn) cancelBtn.onclick = cancelHandler;
         if (cancelBtn2) cancelBtn2.onclick = cancelHandler;
 
+        const wfInp = doc.getElementById('pipWfPersonSearch');
+        const wfDrop = doc.getElementById('pipWfPersonDropdown');
+        if (wfInp && wfDrop) {
+          wfInp.addEventListener('focus', () => renderPersonDropdown('pipWf', doc));
+          wfInp.addEventListener('input', () => renderPersonDropdown('pipWf', doc));
+          wfInp.addEventListener('blur', () => setTimeout(() => wfDrop.classList.add('hidden'), 150));
+        }
+
         if (confirmBtn) {
           confirmBtn.onclick = () => {
-            const pSel = doc.getElementById('pipWfPersonSelect');
+            const wfRes = resolvePersonPicker('pipWf', doc);
+            if (!wfRes.ok) { showPiPNotice(wfRes.error); return; }
             const rInp = doc.getElementById('pipWfReasonInput');
             const fInp = doc.getElementById('pipWfFollowUpInput');
-            const pId = pSel ? pSel.value : null;
+            const pId = wfRes.personId;
             const reason = rInp ? rInp.value : '';
             const fDate = fInp ? fInp.value : null;
             switchActiveTaskToWaitingFromPiP(pId, reason, fDate);
@@ -3686,6 +3796,10 @@
       // WIDOK 3: PEŁNY FORMULARZ NOWEGO ZADANIA W PIP (NOWE ZADANIE / SZYBKIE ZADANIE)
       // =======================================================================
       if (pipState.view === 'NEW_TASK') {
+        const labelCls = isDark ? 'text-zinc-400' : 'text-zinc-600';
+        const fieldCls = `w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white placeholder-zinc-500' : 'bg-white border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} focus:outline-none`;
+        const optCls = isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]';
+        const dropCls = `rounded-xl shadow-xl border ${isDark ? 'bg-[#252528] border-white/10' : 'bg-white border-black/5'}`;
         doc.body.innerHTML = `
           <div class="space-y-3 flex-1 flex flex-col min-h-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'} overflow-y-auto pr-1">
             <!-- Pasek górny -->
@@ -3708,100 +3822,118 @@
                 class="w-full text-xs font-medium px-3 py-2 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white placeholder-zinc-500' : 'bg-white border-black/10 text-[#1D1D1F] placeholder-zinc-400 shadow-sm'} focus:outline-none focus:ring-1 focus:ring-blue-500" />
             </div>
 
-            <!-- 2. Dla kogo + Kategoria -->
+            <!-- 2. Dla kogo (wyszukiwanie po aliasach + dodawanie osoby) + Kategoria -->
             <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">2. Dla kogo?</label>
-                <select id="pipNtPersonId" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
-                  ${db.people.map(p => `
-                    <option value="${p.id}" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">
-                      ${escapeHtml(p.canonicalName)}${p.roleOrDept ? ` (${escapeHtml(p.roleOrDept)})` : ''}
-                    </option>
-                  `).join('')}
-                </select>
+              <div class="relative">
+                <label class="block text-[11px] ${labelCls} font-medium mb-1">2. Dla kogo? <span class="font-normal opacity-70">(puste = bez osoby)</span></label>
+                <input type="text" id="pipNtPersonSearch" autocomplete="off" placeholder="Osoba lub alias..." class="${fieldCls}" />
+                <input type="hidden" id="pipNtPersonId" />
+                <div id="pipNtPersonDropdown" class="hidden absolute left-0 right-0 mt-1 ${dropCls} z-30 max-h-40 overflow-y-auto p-1"></div>
               </div>
               <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Kategoria</label>
-                <select id="pipNtCategoryId" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
-                  ${db.categories.map(c => `
-                    <option value="${c.id}" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">${escapeHtml(c.name)}</option>
-                  `).join('')}
+                <label class="block text-[11px] ${labelCls} font-medium mb-1">Kategoria</label>
+                <select id="pipNtCategoryId" class="${fieldCls}">
+                  <option value="" selected class="${optCls}">Bez kategorii</option>
+                  ${db.categories.map(c => `<option value="${c.id}" class="${optCls}">#${escapeHtml(c.name)}</option>`).join('')}
                 </select>
               </div>
             </div>
 
-            <!-- 3. Pilność + Termin + Ważność -->
+            <!-- 3. Pilność (+ ASAP) · Termin · 4. Ważność -->
             <div class="grid grid-cols-3 gap-2">
               <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">3. Pilność</label>
-                <select id="pipNtUrgencyTag" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
-                  <option value="ASAP" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">● ASAP</option>
-                  <option value="HIGH" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">● Wysoka</option>
-                  <option value="NORMAL" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">● Standard</option>
-                  <option value="LAST" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">○ Last</option>
-                </select>
+                <label class="block text-[11px] ${labelCls} font-medium mb-1">3. Pilność</label>
+                <div class="flex items-center gap-1">
+                  <select id="pipNtUrgencyTag" class="${fieldCls} min-w-0">
+                    <option value="URGENT" class="${optCls}">● Pilne</option>
+                    <option value="NOT_URGENT" selected class="${optCls}">○ Niepilne</option>
+                  </select>
+                  <input type="hidden" id="pipNtIsAsap" value="false" />
+                  <button type="button" id="pipNtAsapBtn" aria-pressed="false" title="ASAP — zadanie nagłe"
+                    class="shrink-0 px-2 py-1.5 rounded-xl text-[10px] font-semibold bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 text-zinc-500 transition">ASAP</button>
+                </div>
               </div>
               <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Deadline</label>
-                <input type="date" id="pipNtDueDate" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} font-mono focus:outline-none" />
+                <label class="block text-[11px] ${labelCls} font-medium mb-1">Deadline</label>
+                <input type="date" id="pipNtDueDate" class="${fieldCls} font-mono" />
               </div>
               <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">4. Ważność</label>
-                <select id="pipNtImportance" class="w-full text-xs px-2 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
-                  <option value="CRITICAL" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Krytyczne</option>
-                  <option value="HIGH" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Ważne</option>
-                  <option value="NORMAL" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Standard</option>
-                  <option value="LOW" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Niskie</option>
+                <label class="block text-[11px] ${labelCls} font-medium mb-1">4. Ważność</label>
+                <select id="pipNtImportance" class="${fieldCls}">
+                  <option value="IMPORTANT" selected class="${optCls}">Ważne</option>
+                  <option value="NOT_IMPORTANT" class="${optCls}">Nieważne</option>
                 </select>
               </div>
             </div>
 
-            <!-- 4. Estymacja + Cykliczność -->
-            <div class="grid grid-cols-2 gap-2 items-center">
+            <!-- Estymacja + Cykliczność -->
+            <div class="grid grid-cols-2 gap-2 items-start">
               <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Estymacja</label>
-                <select id="pipNtEstPreset" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
-                  <option value="15" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">15 min</option>
-                  <option value="25" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">25 min</option>
-                  <option value="30" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">30 min</option>
-                  <option value="45" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">45 min</option>
-                  <option value="60" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">60 min (1h)</option>
-                  <option value="90" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">90 min (1.5h)</option>
-                  <option value="120" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">120 min (2h)</option>
+                <label class="block text-[11px] ${labelCls} font-medium mb-1">Estymacja</label>
+                <select id="pipNtEstPreset" class="${fieldCls}">
+                  ${[15, 25, 30, 45, 60, 90, 120].map(m => `<option value="${m}" ${m === 25 ? 'selected' : ''} class="${optCls}">${m} min${m >= 60 ? ` (${m / 60}h)` : ''}</option>`).join('')}
+                  <option value="CUSTOM" class="${optCls}">Inny czas (wpisz)...</option>
                 </select>
+                <input type="number" id="pipNtEstCustom" min="5" max="600" step="5" placeholder="np. 40 (min)" class="hidden mt-1 ${fieldCls} font-mono" />
               </div>
               <div>
-                <label class="block text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'} font-medium mb-1">Cykliczność (SOP)</label>
-                <select id="pipNtRecurrence" class="w-full text-xs px-2.5 py-1.5 rounded-xl border ${isDark ? 'bg-[#2C2C2E] border-white/10 text-white' : 'bg-white border-black/10 text-[#1D1D1F] shadow-sm'} focus:outline-none">
-                  <option value="NONE" selected class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Jednorazowe</option>
-                  <option value="WEEKLY" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Co tydzień</option>
-                  <option value="MONTHLY" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Co miesiąc</option>
-                  <option value="QUARTERLY" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">Co kwartał</option>
+                <label class="block text-[11px] ${labelCls} font-medium mb-1">Cykliczność (SOP)</label>
+                <select id="pipNtRecurrence" class="${fieldCls}">
+                  <option value="NONE" selected class="${optCls}">Jednorazowe</option>
+                  <option value="WEEKLY" class="${optCls}">Co tydzień</option>
+                  <option value="MONTHLY" class="${optCls}">Co miesiąc</option>
+                  <option value="QUARTERLY" class="${optCls}">Co kwartał</option>
                 </select>
+              </div>
+            </div>
+
+            <!-- Ustawienia cyklu (jak w głównym formularzu) -->
+            <div id="pipNtRecurrenceConfig" class="hidden p-2.5 rounded-xl border ${isDark ? 'border-white/10 bg-[#2C2C2E]/40' : 'border-black/5 bg-white'} space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] ${labelCls} mb-0.5">Data pierwszego wykonania</label>
+                  <input type="date" id="pipNtRecurrenceFirstDate" class="${fieldCls} font-mono" />
+                </div>
+                <div id="pipNtRecurrenceMonthlyBlock">
+                  <label class="block text-[10px] ${labelCls} mb-0.5">Zasada (miesięcznie)</label>
+                  <select id="pipNtRecurrenceMonthlyRule" class="${fieldCls}">
+                    <option value="DAY_OF_MONTH" class="${optCls}">Wybrany dzień miesiąca</option>
+                    <option value="FIRST_WORKDAY" class="${optCls}">Pierwszy dzień roboczy</option>
+                    <option value="LAST_WORKDAY" class="${optCls}">Ostatni dzień roboczy</option>
+                  </select>
+                  <select id="pipNtRecurrenceDaySelect" class="mt-1 ${fieldCls} font-mono">
+                    ${Array.from({ length: 31 }, (_, i) => i + 1).map(d => `<option value="${d}" ${d === new Date().getDate() ? 'selected' : ''} class="${optCls}">${d}. dzień miesiąca</option>`).join('')}
+                  </select>
+                </div>
+                <div id="pipNtRecurrenceWeeklyBlock" class="hidden">
+                  <label class="block text-[10px] ${labelCls} mb-0.5">Dzień tygodnia</label>
+                  <select id="pipNtRecurrenceWeekdaySelect" class="${fieldCls}">
+                    ${['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek'].map((n, i) => `<option value="${i + 1}" ${(i + 1) === (new Date().getDay() >= 1 && new Date().getDay() <= 5 ? new Date().getDay() : 1) ? 'selected' : ''} class="${optCls}">Każdy ${n}</option>`).join('')}
+                  </select>
+                </div>
               </div>
             </div>
 
             <div>
               <label class="flex items-center gap-2 text-xs cursor-pointer select-none ${isDark ? 'text-zinc-200' : 'text-zinc-700'}">
-                <input type="checkbox" id="pipNtInMyDay" ${getMyDayTasks().length < 6 ? 'checked' : ''} class="w-4 h-4 rounded accent-zinc-900 dark:accent-white" />
-                <span>Dodaj do „Mój Dzień” (max 6)</span>
+                <input type="checkbox" id="pipNtInMyDay" class="w-4 h-4 rounded accent-zinc-900 dark:accent-white" />
+                <span>Dodaj do „Mój Dzień” (max 6, teraz ${getMyDayTasks().length}/6)</span>
               </label>
             </div>
 
-            <!-- Czekam na kogoś sekcja -->
+            <!-- Czekam na kogoś -->
             <div class="pt-1 border-t ${isDark ? 'border-white/5' : 'border-black/5'} space-y-2">
               <label class="flex items-center gap-2 text-xs cursor-pointer select-none text-amber-600 dark:text-amber-400 font-medium">
                 <input type="checkbox" id="pipNtWaitingToggle" class="w-4 h-4 rounded accent-amber-500" />
                 <span>⏳ Czekam na kogoś z tym zadaniem</span>
               </label>
               <div id="pipNtWaitingDetails" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-2">
-                <div>
-                  <label class="block text-[10px] ${isDark ? 'text-amber-300' : 'text-amber-700'} font-medium mb-0.5">Na kogo czekasz?</label>
-                  <select id="pipNtWaitingPersonId" class="w-full text-xs py-1.5 px-2 rounded-lg border border-amber-500/30 ${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'} focus:outline-none">
-                    ${db.people.map(p => `
-                      <option value="${p.id}" class="${isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#1D1D1F]'}">${escapeHtml(p.canonicalName)}${p.roleOrDept ? ` (${escapeHtml(p.roleOrDept)})` : ''}</option>
-                    `).join('')}
-                  </select>
+                <div class="relative">
+                  <label class="block text-[10px] ${isDark ? 'text-amber-300' : 'text-amber-700'} font-medium mb-0.5">Na kogo czekasz? <span class="font-normal opacity-70">(puste = osoba zlecająca)</span></label>
+                  <input type="text" id="pipNtWaitingPersonSearch" autocomplete="off" placeholder="Osoba lub alias..."
+                    class="w-full text-xs py-1.5 px-2 rounded-lg border border-amber-500/30 ${isDark ? 'bg-[#1C1C1E] text-white placeholder-zinc-500' : 'bg-white text-[#1D1D1F] placeholder-zinc-400'} focus:outline-none" />
+                  <input type="hidden" id="pipNtWaitingPersonId" />
+                  <div id="pipNtWaitingPersonDropdown" class="hidden absolute left-0 right-0 mt-1 ${dropCls} z-30 max-h-36 overflow-y-auto p-1"></div>
                 </div>
                 <div>
                   <label class="block text-[10px] ${isDark ? 'text-amber-300' : 'text-amber-700'} font-medium mb-0.5">Czego brakuje? (Notatka)</label>
@@ -3866,43 +3998,98 @@
           };
         }
 
+        // Wspólny wybór osoby (aliasy + dodawanie nowej osoby), jak w głównym formularzu
+        ['pipNt', 'pipNtWaiting'].forEach(prefix => {
+          const inp = doc.getElementById(prefix + 'PersonSearch');
+          const drop = doc.getElementById(prefix + 'PersonDropdown');
+          if (!inp || !drop) return;
+          inp.addEventListener('focus', () => renderPersonDropdown(prefix, doc));
+          inp.addEventListener('input', () => renderPersonDropdown(prefix, doc));
+          inp.addEventListener('blur', () => setTimeout(() => drop.classList.add('hidden'), 150));
+        });
+
+        const asapBtn = doc.getElementById('pipNtAsapBtn');
+        if (asapBtn) asapBtn.onclick = () => toggleFormAsap(doc, 'pipNt');
+
+        const estSel = doc.getElementById('pipNtEstPreset');
+        const estCustom = doc.getElementById('pipNtEstCustom');
+        if (estSel && estCustom) {
+          estSel.onchange = () => {
+            const custom = estSel.value === 'CUSTOM';
+            estCustom.classList.toggle('hidden', !custom);
+            if (custom) estCustom.focus();
+          };
+        }
+
+        const recSel = doc.getElementById('pipNtRecurrence');
+        const recCfg = doc.getElementById('pipNtRecurrenceConfig');
+        const syncRecurrenceBlocks = () => {
+          const rec = recSel ? recSel.value : 'NONE';
+          if (recCfg) recCfg.classList.toggle('hidden', rec === 'NONE');
+          doc.getElementById('pipNtRecurrenceMonthlyBlock')?.classList.toggle('hidden', rec !== 'MONTHLY');
+          doc.getElementById('pipNtRecurrenceWeeklyBlock')?.classList.toggle('hidden', rec !== 'WEEKLY');
+          const daySel = doc.getElementById('pipNtRecurrenceDaySelect');
+          const rule = doc.getElementById('pipNtRecurrenceMonthlyRule');
+          if (daySel && rule) daySel.classList.toggle('hidden', rule.value !== 'DAY_OF_MONTH');
+        };
+        if (recSel) recSel.onchange = syncRecurrenceBlocks;
+        const ruleSel = doc.getElementById('pipNtRecurrenceMonthlyRule');
+        if (ruleSel) ruleSel.onchange = syncRecurrenceBlocks;
+        const firstDateInp = doc.getElementById('pipNtRecurrenceFirstDate');
+        if (firstDateInp) {
+          firstDateInp.onchange = () => {
+            if (!firstDateInp.value) return;
+            const d = parseLocalDate(firstDateInp.value);
+            const daySel = doc.getElementById('pipNtRecurrenceDaySelect');
+            const wdSel = doc.getElementById('pipNtRecurrenceWeekdaySelect');
+            if (daySel) daySel.value = String(d.getDate());
+            if (wdSel && d.getDay() >= 1 && d.getDay() <= 5) wdSel.value = String(d.getDay());
+            const dueInp = doc.getElementById('pipNtDueDate');
+            if (dueInp && !dueInp.value) dueInp.value = firstDateInp.value;
+          };
+        }
+
         const handleSaveTask = () => {
           const title = titleInp ? titleInp.value.trim() : '';
           if (!title) {
             titleInp && titleInp.focus();
             return;
           }
-          const personId = doc.getElementById('pipNtPersonId')?.value;
-          const categoryId = doc.getElementById('pipNtCategoryId')?.value;
-          const urgencyTag = doc.getElementById('pipNtUrgencyTag')?.value;
-          const dueDate = doc.getElementById('pipNtDueDate')?.value;
-          const importance = doc.getElementById('pipNtImportance')?.value;
-          const estimatedMinutes = doc.getElementById('pipNtEstPreset')?.value;
-          const recurrence = doc.getElementById('pipNtRecurrence')?.value;
-          const inMyDay = doc.getElementById('pipNtInMyDay')?.checked;
-          const isWaiting = doc.getElementById('pipNtWaitingToggle')?.checked;
-          const waitingPersonId = doc.getElementById('pipNtWaitingPersonId')?.value;
-          const waitingReason = doc.getElementById('pipNtWaitingReason')?.value;
-          const waitingFollowUp = doc.getElementById('pipNtWaitingFollowUp')?.value;
-          const milestonesText = doc.getElementById('pipNtMilestonesText')?.value;
-          const notesAndContext = doc.getElementById('pipNtNotes')?.value;
+          const personRes = resolvePersonPicker('pipNt', doc);
+          if (!personRes.ok) { showPiPNotice(personRes.error); return; }
+          const isWaiting = !!doc.getElementById('pipNtWaitingToggle')?.checked;
+          let waitingPersonId = null;
+          if (isWaiting) {
+            const wRes = resolvePersonPicker('pipNtWaiting', doc);
+            if (!wRes.ok) { showPiPNotice(wRes.error); return; }
+            waitingPersonId = wRes.personId;
+          }
+          const estPreset = doc.getElementById('pipNtEstPreset')?.value;
+          const estimatedMinutes = estPreset === 'CUSTOM' ? (parseInt(doc.getElementById('pipNtEstCustom')?.value, 10) || 25) : estPreset;
 
           createTaskFromPiP({
             title,
-            personId,
-            categoryId,
-            urgencyTag,
-            dueDate,
-            importance,
+            personId: personRes.personId,
+            categoryId: doc.getElementById('pipNtCategoryId')?.value || null,
+            urgencyTag: doc.getElementById('pipNtUrgencyTag')?.value,
+            isAsap: readFormAsap(doc, 'pipNt'),
+            dueDate: doc.getElementById('pipNtDueDate')?.value || null,
+            importance: doc.getElementById('pipNtImportance')?.value,
             estimatedMinutes,
-            recurrence,
-            inMyDay,
+            recurrence: doc.getElementById('pipNtRecurrence')?.value || 'NONE',
+            recurrenceRule: {
+              firstDate: doc.getElementById('pipNtRecurrenceFirstDate')?.value || null,
+              pattern: doc.getElementById('pipNtRecurrenceMonthlyRule')?.value,
+              day: doc.getElementById('pipNtRecurrenceDaySelect')?.value,
+              weekday: doc.getElementById('pipNtRecurrenceWeekdaySelect')?.value
+            },
+            inMyDay: !!doc.getElementById('pipNtInMyDay')?.checked,
             isWaiting,
             waitingPersonId,
-            waitingReason,
-            waitingFollowUp,
-            milestonesText,
-            notesAndContext
+            waitingReason: doc.getElementById('pipNtWaitingReason')?.value,
+            waitingFollowUp: doc.getElementById('pipNtWaitingFollowUp')?.value || null,
+            milestonesText: doc.getElementById('pipNtMilestonesText')?.value,
+            notesAndContext: doc.getElementById('pipNtNotes')?.value
           });
         };
 
@@ -4106,7 +4293,9 @@
                   <div class="text-center py-5 text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}">
                     Brak kroków milowych dla tego zadania.
                   </div>
-                ` : milestones.map(m => {
+                ` : (() => {
+                  const arr = arrangeMilestonesForDisplay(milestones, getCompletedStepsMode(), getRecentlyCheckedIds());
+                  const pipRow = m => {
                   const isEditing = pipState.editingMilestoneId === m.id;
                   if (isEditing) {
                     return `
@@ -4131,7 +4320,7 @@
                         <span class="text-xs truncate ${
                           m.isDone
                             ? (isDark ? 'line-through text-zinc-500' : 'line-through text-zinc-400')
-                            : (isDark ? 'text-zinc-200' : 'text-[#1D1D1F]')
+                            : (isDark ? 'text-zinc-200' : 'text-[#1D1D1F]') + (m.id === arr.nextId ? ' font-semibold' : '')
                         }">
                           ${escapeHtml(m.title)}
                         </span>
@@ -4142,7 +4331,15 @@
                       </div>
                     </div>
                   `;
-                }).join('')}
+                  };
+                  const expanded = activeTask && expandedDoneSteps.has(activeTask.id);
+                  return arr.visible.map(pipRow).join('') + (arr.doneGroup.length ? `
+                    <button type="button" id="pipDoneStepsToggle" class="flex items-center gap-1.5 px-2 py-1 text-[11px] ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-800'} transition">
+                      <span class="font-mono">${expanded ? '▾' : '▸'}</span><span>✓ Wykonane (${arr.doneGroup.length})</span>
+                    </button>
+                    ${expanded ? arr.doneGroup.map(pipRow).join('') : ''}
+                  ` : '');
+                })()}
               </div>
 
               ${activeTask ? `
@@ -4405,13 +4602,17 @@
         };
       }
 
+      // Rozwijanie / zwijanie grupy „Wykonane”
+      const pipDoneToggle = doc.getElementById('pipDoneStepsToggle');
+      if (pipDoneToggle && activeTask) pipDoneToggle.onclick = () => toggleDoneStepsExpanded(activeTask.id);
+
       // Zaznaczanie kroków milowych
       doc.querySelectorAll('.pip-milestone-toggle').forEach(el => {
         el.onclick = (e) => {
           e.stopPropagation();
           const mId = el.getAttribute('data-m-id');
           if (activeTask && mId) {
-            toggleMilestone(activeTask.id, mId);
+            if (ensureDbFromPiP()) toggleMilestone(activeTask.id, mId);
             renderPiPContent();
           }
         };
@@ -4443,7 +4644,7 @@
           if (activeTask && mId && inp) {
             const val = inp.value.trim();
             if (val) {
-              editMilestone(activeTask.id, mId, val);
+              if (ensureDbFromPiP()) editMilestone(activeTask.id, mId, val);
             }
           }
           pipState.editingMilestoneId = null;
@@ -4459,7 +4660,7 @@
             const mId = inp.id.replace('pipInlineEditInput_', '');
             const val = inp.value.trim();
             if (activeTask && mId && val) {
-              editMilestone(activeTask.id, mId, val);
+              if (ensureDbFromPiP()) editMilestone(activeTask.id, mId, val);
             }
             pipState.editingMilestoneId = null;
             renderPiPContent();
@@ -4486,7 +4687,7 @@
           e.stopPropagation();
           const mId = btn.getAttribute('data-m-id');
           if (activeTask && mId) {
-            deleteMilestone(activeTask.id, mId);
+            if (ensureDbFromPiP()) deleteMilestone(activeTask.id, mId);
             renderPiPContent();
           }
         };
@@ -4499,7 +4700,7 @@
         if (!activeTask || !newMInp) return;
         const val = newMInp.value.trim();
         if (val) {
-          addMilestone(activeTask.id, val);
+          if (ensureDbFromPiP()) addMilestone(activeTask.id, val);
           renderPiPContent();
         }
       };
@@ -4517,6 +4718,7 @@
       const pipTaskNotesInput = doc.getElementById('pipTaskNotesInput');
       if (pipTaskNotesInput && activeTask) {
         pipTaskNotesInput.oninput = () => {
+          if (!ensureDbFromPiP()) return;
           updateTaskNotes(activeTask.id, pipTaskNotesInput.value);
           const ind = doc.getElementById('pipNotesSavedIndicator');
           if (ind) {
@@ -4762,6 +4964,7 @@
       const pipChk = document.getElementById('settingsPiPToggle');
       if (pipChk) pipChk.checked = (db.pipAutoOpen !== false && db.pipEnabled !== false);
 
+      updateSettingsStepsModeUI();
       const vol = typeof db.chimeVolume === 'number' ? db.chimeVolume : 80;
       const volSlider = document.getElementById('settingsChimeVolumeSlider');
       if (volSlider) volSlider.value = vol;
@@ -5039,7 +5242,7 @@
                     Brak zadań na dzisiaj. Wybierz zadania z listy Eisenhowera lub dodaj nowe.
                   </div>
                 ` : myDayTasks.map((t, index) => {
-                  const eff = computeEffectiveUrgency(t);
+                  const eff = getTaskPriority(t);
                   const person = getPerson(t.requesterPersonId || t.personId);
                   const isSelected = activeTask && activeTask.id === t.id;
                   return `
@@ -5160,7 +5363,7 @@
     }
 
     function renderCard01ActiveTask(t) {
-      const eff = computeEffectiveUrgency(t);
+      const eff = getTaskPriority(t);
       const person = getPerson(t.requesterPersonId || t.personId);
       const category = getCategory(t.categoryId);
       const milestones = t.milestones || t.checklist || [];
@@ -5279,8 +5482,10 @@
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full ${getUrgencyDotClass(eff.level)}"></span>
-                <span class="font-medium text-zinc-700 dark:text-zinc-200">${URGENCY_LABEL[eff.level]}</span>
-                ${eff.boostedByDate ? `<span class="text-[10px] text-amber-500">(podbite terminem)</span>` : ''}
+                <span class="font-medium text-zinc-700 dark:text-zinc-200">${eff.isAsap ? 'ASAP · Pilne' : URGENCY_LABEL[eff.level]}</span>
+                <span class="text-zinc-400">/ ${eff.isImportant ? 'Ważne' : 'Nieważne'}</span>
+                <button type="button" onclick="toggleTaskAsap('${t.id}')" title="${eff.isAsap ? 'Zdejmij oznaczenie ASAP' : 'Oznacz jako ASAP — zadanie nagłe'}"
+                  class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold transition ${eff.isAsap ? 'bg-rose-500 text-white' : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-zinc-500 hover:text-rose-500'}">ASAP</button>
               </span>
               <span>·</span>
               <span>Dla: <strong class="font-medium text-zinc-700 dark:text-zinc-200">${escapeHtml(person.canonicalName)}</strong></span>
@@ -5363,29 +5568,43 @@
             <div class="h-full bg-[#1D1D1F] dark:bg-white theme-accent-fill rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
           </div>
 
-          <!-- Checklista Kroków Milowych -->
+          <!-- Checklista Kroków Milowych (kolejność wyświetlania wg ustawienia „Wykonane kroki”) -->
           <div class="space-y-2">
-            ${milestones.map(m => `
-              <div onclick="toggleMilestone('${t.id}', '${m.id}')"
+            ${(() => {
+              const arr = arrangeMilestonesForDisplay(milestones, getCompletedStepsMode(), getRecentlyCheckedIds());
+              const row = m => `
+              <div onclick="toggleMilestone('${t.id}', '${m.id}')" data-step-id="${m.id}"
                 class="group flex items-center justify-between py-1.5 px-2 -mx-2 rounded-xl hover:bg-[#F5F5F7]/70 dark:hover:bg-[#2C2C2E]/40 cursor-pointer transition">
                 <div class="flex items-center gap-3">
                   <span class="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] transition ${
                     m.isDone
                       ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white dark:bg-white dark:border-white dark:text-[#1D1D1F]'
-                      : 'border-zinc-300 dark:border-zinc-600'
+                      : (m.id === arr.nextId ? 'border-zinc-500 dark:border-zinc-300' : 'border-zinc-300 dark:border-zinc-600')
                   }">
                     ${m.isDone ? '✓' : ''}
                   </span>
-                  <span class="text-xs sm:text-[13px] ${m.isDone ? 'line-through text-zinc-400 dark:text-zinc-500' : 'text-zinc-800 dark:text-zinc-100'}">
+                  <span class="text-xs sm:text-[13px] ${m.isDone
+                    ? 'line-through text-zinc-400 dark:text-zinc-500'
+                    : (m.id === arr.nextId ? 'font-semibold text-[#1D1D1F] dark:text-white' : 'text-zinc-800 dark:text-zinc-100')}">
                     ${escapeHtml(m.title)}
                   </span>
+                  ${m.id === arr.nextId && milestones.length > 1 ? '<span class="text-[10px] text-zinc-400">następny krok</span>' : ''}
                 </div>
                 <button onclick="event.stopPropagation(); deleteMilestone('${t.id}', '${m.id}')"
                   class="opacity-0 group-hover:opacity-100 text-xs text-zinc-300 hover:text-rose-500 px-1.5 transition">
                   ×
                 </button>
-              </div>
-            `).join('')}
+              </div>`;
+              const expanded = expandedDoneSteps.has(t.id);
+              return arr.visible.map(row).join('') + (arr.doneGroup.length ? `
+                <button type="button" id="card01DoneStepsToggle" onclick="toggleDoneStepsExpanded('${t.id}')"
+                  class="flex items-center gap-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">
+                  <span class="font-mono">${expanded ? '▾' : '▸'}</span>
+                  <span>✓ Wykonane (${arr.doneGroup.length})</span>
+                </button>
+                ${expanded ? `<div class="pl-3 border-l border-black/5 dark:border-white/10">${arr.doneGroup.map(row).join('')}</div>` : ''}
+              ` : '');
+            })()}
 
             <!-- Szybkie dodawanie nowego kroku -->
             <div class="pt-1 flex items-center gap-2">
@@ -5439,7 +5658,7 @@
                   </div>
                   ${log.oldValue && log.newValue ? `
                     <div class="font-medium text-zinc-800 dark:text-zinc-100">
-                      ${escapeHtml(log.fieldChanged || 'Zmiana')}: <span class="font-mono text-zinc-400 line-through">${escapeHtml(log.oldValue)}</span> → <span class="font-mono">${escapeHtml(log.newValue)}</span>
+                      ${escapeHtml(log.fieldChanged || 'Zmiana')}: <span class="font-mono text-zinc-400 line-through">${escapeHtml(formatAuditValue(log, log.oldValue))}</span> → <span class="font-mono">${escapeHtml(formatAuditValue(log, log.newValue))}</span>
                     </div>
                   ` : ''}
                   ${log.reasonComment ? `<div class="text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(log.reasonComment)}</div>` : ''}
@@ -5472,12 +5691,15 @@
 
       const q1 = [], q2 = [], q3 = [], q4 = [];
       filteredTasks.forEach(t => {
-        const eff = computeEffectiveUrgency(t);
-        if (eff.isUrgentForMatrix && eff.isImportantForMatrix) q1.push({ t, eff });
-        else if (!eff.isUrgentForMatrix && eff.isImportantForMatrix) q2.push({ t, eff });
-        else if (eff.isUrgentForMatrix && !eff.isImportantForMatrix) q3.push({ t, eff });
+        const eff = getTaskPriority(t);
+        if (eff.quadrant === 1) q1.push({ t, eff });
+        else if (eff.quadrant === 2) q2.push({ t, eff });
+        else if (eff.quadrant === 3) q3.push({ t, eff });
         else q4.push({ t, eff });
       });
+      // W kwadrancie: najpierw ASAP, potem najbliższy termin, zadania bez terminu na końcu
+      const byAsapThenDue = (x, y) => (y.eff.isAsap - x.eff.isAsap) || ((x.t.dueDate || '9999-12-31') < (y.t.dueDate || '9999-12-31') ? -1 : ((x.t.dueDate || '9999-12-31') > (y.t.dueDate || '9999-12-31') ? 1 : 0));
+      [q1, q2, q3, q4].forEach(q => q.sort(byAsapThenDue));
 
       return `
         <div class="space-y-6 fade-in">
@@ -5514,8 +5736,8 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             ${renderMatrixQuadrantCard('I · Zrób dziś (Pilne i Ważne)', 'Pożary i zadania o najwyższym priorytecie', q1, 'border-rose-500/20 dark:border-rose-500/20', 'bg-rose-500')}
             ${renderMatrixQuadrantCard('II · Zaplanuj (Ważne, Niepilne)', 'Praca strategiczna — chroń przed przeterminowaniem', q2, 'border-blue-500/20 dark:border-blue-500/20', 'bg-blue-500')}
-            ${renderMatrixQuadrantCard('III · Operacyjne (Pilne, Mniej ważne)', 'Bieżące wrzutki i szybkie zapytania', q3, 'border-amber-500/20 dark:border-amber-500/20', 'bg-amber-500')}
-            ${renderMatrixQuadrantCard('IV · Parking / Last (Niepilne, Mniej ważne)', 'Zadania na wolniejszy czas', q4, 'border-zinc-500/20 dark:border-zinc-500/20', 'bg-zinc-400')}
+            ${renderMatrixQuadrantCard('III · Operacyjne (Pilne, Nieważne)', 'Bieżące wrzutki i szybkie zapytania', q3, 'border-amber-500/20 dark:border-amber-500/20', 'bg-amber-500')}
+            ${renderMatrixQuadrantCard('IV · Parking (Niepilne, Nieważne)', 'Zadania na wolniejszy czas', q4, 'border-zinc-500/20 dark:border-zinc-500/20', 'bg-zinc-400')}
           </div>
         </div>
       `;
@@ -5558,15 +5780,10 @@
                             <span>·</span>
                             <span>#${escapeHtml(category.name)}</span>
                             <span>·</span>
-                            <button onclick="openDupochronModal('${t.id}', 'DEADLINE')" class="font-mono hover:text-zinc-800 dark:hover:text-white">
-                              ${formatDateShort(t.dueDate)}
+                            <button onclick="openDupochronModal('${t.id}', 'DEADLINE')" class="hover:underline">
+                              ${t.dueDate ? renderDeadlineBadge(t) : '<span class="font-mono">Brak terminu</span>'}
                             </button>
-                            ${eff.daysLeft !== null ? `
-                              <span class="text-[10px] font-mono ${eff.daysLeft <= 1 ? 'text-rose-500 font-semibold' : 'text-zinc-400'}">
-                                (${eff.daysLeft < 0 ? `${Math.abs(eff.daysLeft)}d po` : (eff.daysLeft === 0 ? 'Dziś' : (eff.daysLeft === 1 ? '1d rob.' : `${eff.daysLeft}d rob.`))})
-                              </span>
-                            ` : ''}
-                            ${eff.boostedByDate ? `<span class="text-[10px] text-amber-500 font-medium">↑ termin</span>` : ''}
+                            ${eff.isAsap ? `<span class="text-[10px] font-semibold text-rose-500">ASAP</span>` : ''}
                             ${isWaiting ? `<span class="text-[10px] text-amber-500">⏳ Czeka</span>` : ''}
                           </div>
                         </div>
@@ -5600,24 +5817,126 @@
     // =========================================================================
     // WIDOK: "WSZYSTKIE ZADANIA" (LISTA WSZYSTKICH ZADAŃ Z SORTOWANIEM I FILTROWANIEM)
     // =========================================================================
+    const ALL_TASKS_EMPTY_FILTERS = () => ({ status: [], categoryIds: [], personIds: [], urgency: [], importance: [], deadline: [] });
     let allTasksState = {
       search: '',
-      status: 'ALL',
-      categoryId: 'ALL',
-      personId: 'ALL',
-      urgency: 'ALL',
+      filters: ALL_TASKS_EMPTY_FILTERS(),
       sortBy: 'dueDate',
       sortDir: 'asc',
-      density: 'comfortable'
+      density: 'comfortable',
+      openFilter: null,   // klucz otwartego menu filtra wielokrotnego wyboru
+      savingView: false   // czy pokazujemy pole „nazwa widoku”
     };
+
+    const TASK_STATUS_OPTIONS = [
+      { value: 'TODO', label: 'Do zrobienia' },
+      { value: 'WAITING_FOR', label: 'Czekam na' },
+      { value: 'DONE', label: 'Ukończone' },
+      { value: 'DROPPED', label: 'Porzucone' }
+    ];
+
+    // Widoki wbudowane + zapisane przez użytkownika (db.savedTaskViews — trafiają do pliku bazy)
+    const BUILTIN_TASK_VIEWS = [
+      { id: 'builtin_all', name: 'Wszystkie', search: '', filters: ALL_TASKS_EMPTY_FILTERS(), sortBy: 'dueDate', sortDir: 'asc' },
+      { id: 'builtin_active', name: 'Aktywne', search: '', filters: { ...ALL_TASKS_EMPTY_FILTERS(), status: ['TODO', 'WAITING_FOR'] }, sortBy: 'dueDate', sortDir: 'asc' }
+    ];
+
+    function getAllTasksSnapshot() {
+      return {
+        search: allTasksState.search,
+        filters: JSON.parse(JSON.stringify(allTasksState.filters)),
+        sortBy: allTasksState.sortBy,
+        sortDir: allTasksState.sortDir
+      };
+    }
+
+    function isSameTaskView(view) {
+      const snap = getAllTasksSnapshot();
+      const norm = v => JSON.stringify({ search: v.search || '', filters: { ...ALL_TASKS_EMPTY_FILTERS(), ...(v.filters || {}) }, sortBy: v.sortBy, sortDir: v.sortDir });
+      return norm(view) === norm(snap);
+    }
+
+    function applyTaskView(viewId) {
+      const view = BUILTIN_TASK_VIEWS.concat(db.savedTaskViews || []).find(v => v.id === viewId);
+      if (!view) return;
+      allTasksState.search = view.search || '';
+      allTasksState.filters = { ...ALL_TASKS_EMPTY_FILTERS(), ...JSON.parse(JSON.stringify(view.filters || {})) };
+      allTasksState.sortBy = view.sortBy || 'dueDate';
+      allTasksState.sortDir = view.sortDir || 'asc';
+      allTasksState.openFilter = null;
+      renderApp();
+    }
+
+    function startSaveTaskView() {
+      allTasksState.savingView = true;
+      renderApp();
+      const el = document.getElementById('saveTaskViewName');
+      if (el) el.focus();
+    }
+
+    function cancelSaveTaskView() {
+      allTasksState.savingView = false;
+      renderApp();
+    }
+
+    function confirmSaveTaskView() {
+      if (!requireDb()) return;
+      const el = document.getElementById('saveTaskViewName');
+      const name = el ? el.value.trim() : '';
+      if (!name) { showToast('Podaj nazwę widoku'); return; }
+      if (!Array.isArray(db.savedTaskViews)) db.savedTaskViews = [];
+      const existing = db.savedTaskViews.find(v => v.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        Object.assign(existing, getAllTasksSnapshot(), { name });
+        showToast(`Zaktualizowano widok „${name}”`);
+      } else {
+        db.savedTaskViews.push({ id: generateId('view'), name, ...getAllTasksSnapshot() });
+        showToast(`Zapisano widok „${name}”`);
+      }
+      allTasksState.savingView = false;
+      saveDatabase();
+      renderApp();
+    }
+
+    function deleteSavedTaskView(viewId) {
+      if (!requireDb()) return;
+      const view = (db.savedTaskViews || []).find(v => v.id === viewId);
+      if (!view) return;
+      if (!confirm(`Usunąć zapisany widok „${view.name}”?`)) return;
+      db.savedTaskViews = db.savedTaskViews.filter(v => v.id !== viewId);
+      saveDatabase();
+      renderApp();
+    }
 
     function toggleAllTasksDensity() {
       allTasksState.density = allTasksState.density === 'compact' ? 'comfortable' : 'compact';
       renderApp();
     }
 
-    function setAllTasksFilter(key, val) {
-      allTasksState[key] = val;
+    function onAllTasksSearchInput(input) {
+      const pos = input.selectionStart;
+      allTasksState.search = input.value;
+      renderApp();
+      const el = document.getElementById('allTasksSearchInput');
+      if (el) {
+        el.focus();
+        try { el.setSelectionRange(pos, pos); } catch (_) {}
+      }
+    }
+
+    function toggleAllTasksFilterMenu(key) {
+      allTasksState.openFilter = allTasksState.openFilter === key ? null : key;
+      renderApp();
+    }
+
+    function toggleAllTasksFilterValue(key, value) {
+      const list = allTasksState.filters[key] || [];
+      allTasksState.filters[key] = list.includes(value) ? list.filter(v => v !== value) : list.concat([value]);
+      renderApp();
+    }
+
+    function clearAllTasksFilter(key) {
+      allTasksState.filters[key] = [];
       renderApp();
     }
 
@@ -5631,50 +5950,80 @@
       renderApp();
     }
 
-    function renderAllTasksBento() {
-      let list = [...db.tasks];
+    // Filtr wielokrotnego wyboru (lista z checkboxami)
+    function renderMultiFilter(key, label, options) {
+      const selected = allTasksState.filters[key] || [];
+      const isOpen = allTasksState.openFilter === key;
+      const summary = selected.length === 0
+        ? 'Wszystkie'
+        : (selected.length === 1 ? ((options.find(o => o.value === selected[0]) || {}).label || '1 wybrany') : `${selected.length} wybrane`);
+      return `
+        <div class="relative" data-multifilter="${key}">
+          <button type="button" onclick="toggleAllTasksFilterMenu('${key}')"
+            class="w-full text-left text-xs px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition ${selected.length
+              ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]'
+              : 'bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 text-zinc-800 dark:text-zinc-100'}">
+            <span class="truncate">${label}: <strong class="font-semibold">${escapeHtml(summary)}</strong></span>
+            <span class="opacity-60 text-[10px]">▾</span>
+          </button>
+          ${isOpen ? `
+            <div class="absolute z-30 mt-1.5 left-0 min-w-full w-max max-w-xs max-h-72 overflow-y-auto bg-white dark:bg-[#252528] rounded-2xl shadow-xl border border-black/5 dark:border-white/10 p-1.5">
+              ${options.map(o => `
+                <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs text-[#1D1D1F] dark:text-white hover:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] cursor-pointer">
+                  <input type="checkbox" ${selected.includes(o.value) ? 'checked' : ''}
+                    onchange="toggleAllTasksFilterValue('${key}', '${escapeHtml(o.value)}')"
+                    class="rounded accent-zinc-900 dark:accent-white" />
+                  ${o.dot ? `<span class="w-1.5 h-1.5 rounded-full ${o.dot}"></span>` : ''}
+                  ${o.color ? `<span class="w-2 h-2 rounded-full" style="background:${o.color}"></span>` : ''}
+                  <span>${escapeHtml(o.label)}</span>
+                </label>
+              `).join('')}
+              ${selected.length ? `
+                <button type="button" onclick="clearAllTasksFilter('${key}')"
+                  class="w-full text-left px-2.5 py-1.5 mt-1 text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-white border-t border-black/5 dark:border-white/5">
+                  Wyczyść filtr
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
 
-      // Filtrowanie tekstowe
-      if (allTasksState.search.trim()) {
-        const q = allTasksState.search.toLowerCase().trim();
-        list = list.filter(t => {
+    // Zamknięcie otwartego menu filtra po kliknięciu poza nim
+    document.addEventListener('click', (e) => {
+      if (!allTasksState.openFilter) return;
+      if (e.target && e.target.closest && e.target.closest('[data-multifilter]')) return;
+      allTasksState.openFilter = null;
+      renderApp();
+    });
+
+    // Czysta funkcja filtrowania (wykorzystywana przez widok i testy)
+    function filterAllTasks(tasks, state, todayISO = getTodayISO()) {
+      const f = { ...ALL_TASKS_EMPTY_FILTERS(), ...(state.filters || {}) };
+      const freeDays = getCombinedFreeDays();
+      const q = (state.search || '').toLowerCase().trim();
+      return tasks.filter(t => {
+        if (q) {
           const inTitle = (t.title || '').toLowerCase().includes(q);
           const inNotes = (t.notesAndContext || t.contextNotes || '').toLowerCase().includes(q);
           const p = getPerson(t.requesterPersonId || t.personId);
           const inPerson = (p.canonicalName || '').toLowerCase().includes(q) || (p.aliases || []).some(a => a.toLowerCase().includes(q));
-          return inTitle || inNotes || inPerson;
-        });
-      }
+          if (!inTitle && !inNotes && !inPerson) return false;
+        }
+        if (f.status.length && !f.status.includes(t.status || 'TODO')) return false;
+        if (f.categoryIds.length && !f.categoryIds.includes(t.categoryId || '')) return false;
+        if (f.personIds.length && !f.personIds.includes(t.requesterPersonId || t.personId || '')) return false;
+        const pr = getTaskPriority(t);
+        if (f.urgency.length && !f.urgency.includes(pr.level)) return false;
+        if (f.importance.length && !f.importance.includes(pr.isImportant ? 'IMPORTANT' : 'NOT_IMPORTANT')) return false;
+        if (f.deadline.length && !f.deadline.includes(getDeadlineInfo(t, todayISO, freeDays).bucket)) return false;
+        return true;
+      });
+    }
 
-      // Filtr statusu
-      if (allTasksState.status === 'ACTIVE') {
-        list = list.filter(t => t.status !== 'DONE' && t.status !== 'DROPPED');
-      } else if (allTasksState.status === 'OVERDUE') {
-        const todayIso = getTodayISO();
-        list = list.filter(t => t.status !== 'DONE' && t.status !== 'DROPPED' && t.dueDate && t.dueDate < todayIso);
-      } else if (allTasksState.status === 'DROPPED') {
-        list = list.filter(t => t.status === 'DROPPED');
-      } else if (allTasksState.status !== 'ALL') {
-        list = list.filter(t => t.status === allTasksState.status);
-      }
-
-      // Filtr kategorii
-      if (allTasksState.categoryId !== 'ALL') {
-        list = list.filter(t => t.categoryId === allTasksState.categoryId);
-      }
-
-      // Filtr osoby
-      if (allTasksState.personId !== 'ALL') {
-        list = list.filter(t => (t.requesterPersonId || t.personId) === allTasksState.personId);
-      }
-
-      // Filtr pilności
-      if (allTasksState.urgency !== 'ALL') {
-        list = list.filter(t => {
-          const eff = computeEffectiveUrgency(t);
-          return eff.level === allTasksState.urgency;
-        });
-      }
+    function renderAllTasksBento() {
+      let list = filterAllTasks(db.tasks, allTasksState);
 
       // Sortowanie kolumn
       list.sort((a, b) => {
@@ -5700,11 +6049,11 @@
           valA = getCategory(a.categoryId).name.toLowerCase();
           valB = getCategory(b.categoryId).name.toLowerCase();
         } else if (allTasksState.sortBy === 'urgency') {
-          valA = computeEffectiveUrgency(a).weight;
-          valB = computeEffectiveUrgency(b).weight;
+          valA = getTaskPriority(a).weight;
+          valB = getTaskPriority(b).weight;
         } else if (allTasksState.sortBy === 'importance') {
-          valA = a.importance === 'HIGH' ? 1 : 0;
-          valB = b.importance === 'HIGH' ? 1 : 0;
+          valA = getTaskPriority(a).isImportant ? 1 : 0;
+          valB = getTaskPriority(b).isImportant ? 1 : 0;
         } else if (allTasksState.sortBy === 'estimatedMinutes') {
           valA = parseInt(a.estimatedMinutes, 10) || 0;
           valB = parseInt(b.estimatedMinutes, 10) || 0;
@@ -5760,47 +6109,55 @@
               </div>
             </div>
 
-            <!-- Pasek filtrów -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2 border-t border-black/[0.05] dark:border-white/5">
-              <div class="lg:col-span-2">
-                <input type="text" placeholder="Szukaj po tytule, osobie, notatkach..."
+            <!-- Zapisane widoki -->
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-black/[0.05] dark:border-white/5">
+              <span class="text-[11px] text-zinc-400 mr-1">Widoki:</span>
+              ${BUILTIN_TASK_VIEWS.concat(db.savedTaskViews || []).map(v => {
+                const active = isSameTaskView(v);
+                const isCustom = !v.id.startsWith('builtin_');
+                return `
+                  <span class="inline-flex items-center rounded-full text-xs transition ${active
+                    ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]'
+                    : 'bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 text-zinc-700 dark:text-zinc-200'}">
+                    <button type="button" onclick="applyTaskView('${v.id}')" class="pl-3 ${isCustom ? 'pr-1.5' : 'pr-3'} py-1.5 font-medium">${escapeHtml(v.name)}</button>
+                    ${isCustom ? `<button type="button" onclick="deleteSavedTaskView('${v.id}')" title="Usuń widok" class="pr-2.5 pl-0.5 py-1.5 opacity-50 hover:opacity-100">×</button>` : ''}
+                  </span>
+                `;
+              }).join('')}
+              ${allTasksState.savingView ? `
+                <span class="inline-flex items-center gap-1.5">
+                  <input id="saveTaskViewName" type="text" placeholder="Nazwa widoku, np. ASAP dla szefa"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSaveTaskView();} else if(event.key==='Escape'){event.stopPropagation();cancelSaveTaskView();}"
+                    class="text-xs px-3 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 focus:outline-none focus:ring-2 focus:ring-blue-500/30 w-56" />
+                  <button type="button" onclick="confirmSaveTaskView()" class="px-3 py-1.5 rounded-full text-xs font-medium bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]">Zapisz</button>
+                  <button type="button" onclick="cancelSaveTaskView()" class="px-2 py-1.5 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">Anuluj</button>
+                </span>
+              ` : `
+                <button type="button" onclick="startSaveTaskView()" title="Zapisz obecne filtry i sortowanie jako widok"
+                  class="px-3 py-1.5 rounded-full text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white border border-dashed border-zinc-300 dark:border-zinc-600 transition">
+                  + Zapisz bieżący widok
+                </button>
+              `}
+            </div>
+
+            <!-- Pasek filtrów (wielokrotny wybór) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
+              <div class="sm:col-span-2 lg:col-span-4 xl:col-span-1">
+                <input id="allTasksSearchInput" type="text" placeholder="Szukaj: tytuł, osoba, notatki..."
                   value="${escapeHtml(allTasksState.search)}"
-                  oninput="setAllTasksFilter('search', this.value)"
+                  oninput="onAllTasksSearchInput(this)"
                   class="w-full text-xs px-3.5 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none" />
               </div>
-
-              <div>
-                <select onchange="setAllTasksFilter('status', this.value)"
-                  class="w-full text-xs px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 text-zinc-800 dark:text-zinc-100 focus:outline-none cursor-pointer">
-                  <option value="ALL" ${allTasksState.status === 'ALL' ? 'selected' : ''}>Status: Wszystkie</option>
-                  <option value="ACTIVE" ${allTasksState.status === 'ACTIVE' ? 'selected' : ''}>Status: Aktywne</option>
-                  <option value="OVERDUE" ${allTasksState.status === 'OVERDUE' ? 'selected' : ''}>Status: Po terminie ⚠️</option>
-                  <option value="TODO" ${allTasksState.status === 'TODO' ? 'selected' : ''}>Status: Do zrobienia</option>
-                  <option value="WAITING_FOR" ${allTasksState.status === 'WAITING_FOR' ? 'selected' : ''}>Status: Czekam na</option>
-                  <option value="DONE" ${allTasksState.status === 'DONE' ? 'selected' : ''}>Status: Ukończone</option>
-                  <option value="DROPPED" ${allTasksState.status === 'DROPPED' ? 'selected' : ''}>Status: Porzucone</option>
-                </select>
-              </div>
-
-              <div>
-                <select onchange="setAllTasksFilter('categoryId', this.value)"
-                  class="w-full text-xs px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 text-zinc-800 dark:text-zinc-100 focus:outline-none cursor-pointer">
-                  <option value="ALL">Kategoria: Wszystkie</option>
-                  ${db.categories.map(c => `
-                    <option value="${c.id}" ${allTasksState.categoryId === c.id ? 'selected' : ''}>#${escapeHtml(c.name)}</option>
-                  `).join('')}
-                </select>
-              </div>
-
-              <div>
-                <select onchange="setAllTasksFilter('personId', this.value)"
-                  class="w-full text-xs px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 text-zinc-800 dark:text-zinc-100 focus:outline-none cursor-pointer">
-                  <option value="ALL">Dla kogo: Wszyscy</option>
-                  ${db.people.map(p => `
-                    <option value="${p.id}" ${allTasksState.personId === p.id ? 'selected' : ''}>${escapeHtml(p.canonicalName)}</option>
-                  `).join('')}
-                </select>
-              </div>
+              ${renderMultiFilter('status', 'Status', TASK_STATUS_OPTIONS)}
+              ${renderMultiFilter('deadline', 'Termin', DEADLINE_BUCKETS)}
+              ${renderMultiFilter('urgency', 'Pilność', [
+                { value: 'ASAP', label: 'ASAP', dot: getUrgencyDotClass('ASAP') },
+                { value: 'URGENT', label: 'Pilne', dot: getUrgencyDotClass('URGENT') },
+                { value: 'NOT_URGENT', label: 'Niepilne', dot: getUrgencyDotClass('NOT_URGENT') }
+              ])}
+              ${renderMultiFilter('importance', 'Ważność', IMPORTANCE_OPTIONS)}
+              ${renderMultiFilter('personIds', 'Dla kogo', db.people.map(p => ({ value: p.id, label: p.canonicalName })).concat([{ value: '', label: 'Bez osoby' }]))}
+              ${renderMultiFilter('categoryIds', 'Kategoria', db.categories.map(c => ({ value: c.id, label: '#' + c.name, color: c.colorHex })).concat([{ value: '', label: 'Bez kategorii' }]))}
             </div>
           </div>
 
@@ -5827,7 +6184,7 @@
                       Ważność ${sortIndicator('importance')}
                     </th>
                     <th onclick="setAllTasksSort('dueDate')" class="${thPad} cursor-pointer hover:text-zinc-900 dark:hover:text-white transition">
-                      Termin ${sortIndicator('dueDate')}
+                      Termin · do terminu ${sortIndicator('dueDate')}
                     </th>
                     <th onclick="setAllTasksSort('estimatedMinutes')" class="${thPad} text-right cursor-pointer hover:text-zinc-900 dark:hover:text-white transition">
                       Czas ${sortIndicator('estimatedMinutes')}
@@ -5846,7 +6203,7 @@
                       </td>
                     </tr>
                   ` : list.map(t => {
-                    const eff = computeEffectiveUrgency(t);
+                    const eff = getTaskPriority(t);
                     const person = getPerson(t.requesterPersonId || t.personId);
                     const category = getCategory(t.categoryId);
                     const isDone = t.status === 'DONE';
@@ -5855,23 +6212,6 @@
                     const isInMyDay = !!(t.inMyDay || t.isMyDay);
                     const milestones = t.milestones || t.checklist || [];
                     const doneM = milestones.filter(m => m.isDone).length;
-
-                    let dueLabel = 'Brak';
-                    let dueClass = 'text-zinc-400';
-                    if (t.dueDate) {
-                      const todayIso = getTodayISO();
-                      const daysDiff = countBusinessDays(todayIso, t.dueDate);
-                      dueLabel = formatDateShort(t.dueDate);
-                      if (isDone || isDropped) {
-                        dueClass = 'text-zinc-400';
-                      } else if (t.dueDate < todayIso) {
-                        dueClass = 'text-rose-500 font-semibold';
-                        dueLabel += ' (po terminie)';
-                      } else if (daysDiff <= 1) {
-                        dueClass = 'text-amber-500 font-medium';
-                        dueLabel += ' (jutro)';
-                      }
-                    }
 
                     return `
                       <tr ondblclick="openTaskModal('${t.id}')" title="Podwójne kliknięcie: edytuj zadanie"
@@ -5908,30 +6248,30 @@
                           ` : ''}
                         </td>
 
-                        <td class="${tdPad} text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                        <td class="${tdPad} whitespace-nowrap ${person.isPlaceholder ? 'text-zinc-400 italic' : 'text-zinc-700 dark:text-zinc-300'}">
                           ${escapeHtml(person.canonicalName)}
                         </td>
 
                         <td class="${tdPad} whitespace-nowrap">
-                          <span class="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
+                          <span class="inline-flex items-center gap-1.5 ${category.isPlaceholder ? 'text-zinc-400 italic' : 'text-zinc-600 dark:text-zinc-300'}">
                             <span class="w-2 h-2 rounded-full" style="background:${category.colorHex}"></span>
-                            <span>#${escapeHtml(category.name)}</span>
+                            <span>${category.isPlaceholder ? '' : '#'}${escapeHtml(category.name)}</span>
                           </span>
                         </td>
 
                         <td class="${tdPad} whitespace-nowrap">
                           <span class="inline-flex items-center gap-1.5">
                             <span class="w-1.5 h-1.5 rounded-full ${getUrgencyDotClass(eff.level)}"></span>
-                            <span class="font-medium">${URGENCY_LABEL[eff.level]}</span>
+                            <span class="font-medium ${eff.isAsap ? 'text-rose-500' : ''}">${URGENCY_LABEL[eff.level]}</span>
                           </span>
                         </td>
 
                         <td class="${tdPad} whitespace-nowrap text-zinc-600 dark:text-zinc-400">
-                          ${t.importance === 'HIGH' ? '<span class="font-medium text-[#1D1D1F] dark:text-white">Ważne</span>' : 'Mniej ważne'}
+                          ${eff.isImportant ? '<span class="font-medium text-[#1D1D1F] dark:text-white">Ważne</span>' : 'Nieważne'}
                         </td>
 
-                        <td class="${tdPad} whitespace-nowrap font-mono text-[11px] ${dueClass}">
-                          ${dueLabel}
+                        <td class="${tdPad} whitespace-nowrap">
+                          ${t.dueDate ? renderDeadlineBadge(t) : '<span class="font-mono text-[11px] text-zinc-400">Brak</span>'}
                         </td>
 
                         <td class="${tdPad} text-right font-mono text-[11px] text-zinc-600 dark:text-zinc-300 whitespace-nowrap">
@@ -5961,6 +6301,10 @@
                         <td class="${tdPad} text-right whitespace-nowrap">
                           <div class="inline-flex items-center gap-1.5">
                             ${!isDone && !isDropped ? `
+                              <button onclick="event.stopPropagation(); toggleTaskAsap('${t.id}')" title="${eff.isAsap ? 'Zdejmij oznaczenie ASAP' : 'Oznacz jako ASAP — zadanie nagłe'}"
+                                class="px-1.5 py-0.5 rounded-lg text-[10px] font-semibold transition ${eff.isAsap ? 'bg-rose-500 text-white' : 'text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10'}">
+                                ASAP
+                              </button>
                               <button onclick="event.stopPropagation(); completeTask('${t.id}')" title="Ukończ zadanie"
                                 class="p-1 rounded-lg hover:bg-emerald-500/10 text-zinc-400 hover:text-emerald-500 transition">
                                 ✓
@@ -6104,7 +6448,7 @@
             ` : `
               <div class="divide-y divide-black/[0.05] dark:divide-[#2C2C2E]">
                 ${waitingTasks.map(w => {
-                  const eff = computeEffectiveUrgency(w);
+                  const eff = getTaskPriority(w);
                   const blocker = getPerson(w.waitingForPersonId || (w.waitingFor && w.waitingFor.personId) || w.requesterPersonId);
                   const category = getCategory(w.categoryId);
                   const since = w.waitingSince || (w.waitingFor && w.waitingFor.sinceISO);
@@ -6134,7 +6478,8 @@
                             <span>·</span>
                             <span>Czeka od: <strong class="font-mono text-amber-500">${daysLabel}</strong></span>
                             <span>·</span>
-                            <span>Termin: ${formatDateShort(w.dueDate)}</span>
+                            <span>Termin: ${w.dueDate ? renderDeadlineBadge(w) : 'Brak'}</span>
+                            ${eff.isAsap ? `<span class="text-[10px] font-semibold text-rose-500">ASAP</span>` : ''}
                           </div>
                         </div>
 
@@ -6315,25 +6660,46 @@
         });
       });
 
-      // Grupowanie czasu per Osoba
-      const byPerson = db.people.map(p => {
-        const personTasks = db.tasks.filter(t => (t.requesterPersonId || t.personId) === p.id);
+      // ASAP w okresie: oznaczenia, ukończenia, czas i zlecający
+      const asapMarksInPeriod = getAsapMarks(db.tasks).filter(m => m.timestamp && isDateInSelectedPeriod(m.timestamp));
+      const asapTasksInPeriod = [...new Map(asapMarksInPeriod.map(m => [m.task.id, m.task])).values()];
+      const asapDoneCount = asapTasksInPeriod.filter(t => t.status === 'DONE').length;
+      const asapTaskIds = new Set(db.tasks.filter(t => t.isAsap).map(t => t.id));
+      const asapMinutes = periodLogs.filter(l => asapTaskIds.has(l.taskId)).reduce((a, l) => a + (l.totalMinutes || l.durationMinutes || 0), 0);
+      const asapPct = totalMinutes > 0 ? Math.round((asapMinutes / totalMinutes) * 100) : 0;
+      const asapByPersonMap = new Map();
+      asapMarksInPeriod.forEach(m => {
+        const key = m.personId || '';
+        asapByPersonMap.set(key, (asapByPersonMap.get(key) || 0) + 1);
+      });
+      const asapByPerson = [...asapByPersonMap.entries()]
+        .map(([pid, count]) => ({ person: pid ? getPerson(pid) : { canonicalName: 'Bez wskazania', isPlaceholder: true }, count }))
+        .sort((a, b) => b.count - a.count);
+      const asapByPersonMax = asapByPerson.length ? asapByPerson[0].count : 0;
+
+      // Grupowanie czasu per Osoba (+ „Bez osoby” dla zadań bez przypisania)
+      const knownPersonIds = new Set(db.people.map(p => p.id));
+      const byPerson = db.people.concat([getPerson(null)]).map(p => {
+        const personTasks = db.tasks.filter(t => p.isPlaceholder
+          ? !knownPersonIds.has(t.requesterPersonId || t.personId)
+          : (t.requesterPersonId || t.personId) === p.id);
         const personTaskIds = new Set(personTasks.map(t => t.id));
         const pLogs = periodLogs.filter(l => personTaskIds.has(l.taskId));
         const mins = pLogs.reduce((a, b) => a + (b.totalMinutes || b.durationMinutes || 0), 0);
         const pct = totalMinutes > 0 ? Math.round((mins / totalMinutes) * 100) : 0;
         return { person: p, mins, pct, sessions: pLogs.length, tasksCount: personTasks.length };
-      }).sort((a, b) => b.mins - a.mins);
+      }).filter(r => !r.person.isPlaceholder || r.mins > 0).sort((a, b) => b.mins - a.mins);
 
       // Grupowanie czasu per Kategoria
-      const byCategory = db.categories.map(c => {
-        const catTasks = db.tasks.filter(t => t.categoryId === c.id);
+      const knownCategoryIds = new Set(db.categories.map(c => c.id));
+      const byCategory = db.categories.concat([getCategory(null)]).map(c => {
+        const catTasks = db.tasks.filter(t => c.isPlaceholder ? !knownCategoryIds.has(t.categoryId) : t.categoryId === c.id);
         const catTaskIds = new Set(catTasks.map(t => t.id));
         const cLogs = periodLogs.filter(l => catTaskIds.has(l.taskId));
         const mins = cLogs.reduce((a, b) => a + (b.totalMinutes || b.durationMinutes || 0), 0);
         const pct = totalMinutes > 0 ? Math.round((mins / totalMinutes) * 100) : 0;
         return { category: c, mins, pct, sessions: cLogs.length };
-      }).sort((a, b) => b.mins - a.mins);
+      }).filter(r => !r.category.isPlaceholder || r.mins > 0).sort((a, b) => b.mins - a.mins);
 
       // Zestawienie czasu per zadanie
       const taskTimeBreakdown = db.tasks.map(t => {
@@ -6389,8 +6755,8 @@
             </div>
           </div>
 
-          <!-- 4 Minimalistyczne Kafelki KPI -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
+          <!-- Kafelki KPI (w tym ASAP) -->
+          <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-6">
             <div class="bento-card !p-6 space-y-1">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Wykonane zadania</span>
               <div class="text-3xl font-semibold tracking-tight font-mono">${completedTasks.length}</div>
@@ -6411,7 +6777,42 @@
               <div class="text-3xl font-semibold tracking-tight font-mono">${allAuditShifts.length}</div>
               <div class="text-xs text-zinc-400">Zarejestrowane w Dupochronie</div>
             </div>
+            <div class="bento-card !p-6 space-y-1" id="reportAsapCountTile">
+              <span class="text-[11px] uppercase tracking-wider text-zinc-400 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Zadania ASAP</span>
+              <div class="text-3xl font-semibold tracking-tight font-mono">${asapTasksInPeriod.length}</div>
+              <div class="text-xs text-zinc-400">Ukończono: <span class="font-mono">${asapDoneCount}</span> z ${asapTasksInPeriod.length}</div>
+            </div>
+            <div class="bento-card !p-6 space-y-1" id="reportAsapTimeTile">
+              <span class="text-[11px] uppercase tracking-wider text-zinc-400 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Czas na ASAP</span>
+              <div class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(asapMinutes)}</div>
+              <div class="text-xs text-zinc-400"><span class="font-mono">${asapPct}%</span> czasu skupienia w okresie</div>
+            </div>
           </div>
+
+          <!-- ASAP wg zlecającego -->
+          <section class="bento-card space-y-4" id="reportAsapByPerson">
+            <div>
+              <h3 class="text-sm font-semibold">Kto zgłasza zadania ASAP?</h3>
+              <p class="text-xs text-zinc-400 mt-0.5">Oznaczenia ASAP w wybranym okresie wg osoby zgłaszającej (z Dupochronu)</p>
+            </div>
+            ${asapByPerson.length === 0 ? `
+              <div class="py-4 text-center text-xs text-zinc-400">Brak zadań oznaczonych jako ASAP w wybranym okresie.</div>
+            ` : `
+              <div class="space-y-3">
+                ${asapByPerson.map(row => `
+                  <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-medium ${row.person.isPlaceholder ? 'text-zinc-400 italic' : ''}">${escapeHtml(row.person.canonicalName)}</span>
+                      <span class="font-mono text-zinc-600 dark:text-zinc-300">${row.count} ASAP</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] overflow-hidden">
+                      <div class="h-full bg-rose-500 rounded-full" style="width: ${asapByPersonMax ? Math.round((row.count / asapByPersonMax) * 100) : 0}%"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
 
           <!-- Wykresy Bento: Dla kogo pracowałem + Na co poszedł czas -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -6482,7 +6883,7 @@
                       </div>
                       <div class="flex items-center gap-3 shrink-0 font-mono text-[11px]">
                         <span class="text-zinc-400">${dt}</span>
-                        <span class="px-2.5 py-1 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E]">${escapeHtml(log.oldValue || '')} → ${escapeHtml(log.newValue || '')}</span>
+                        <span class="px-2.5 py-1 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E]">${escapeHtml(formatAuditValue(log, log.oldValue))} → ${escapeHtml(formatAuditValue(log, log.newValue))}</span>
                         <span class="font-sans font-medium text-zinc-700 dark:text-zinc-200">👤 ${escapeHtml(initiator)}</span>
                       </div>
                     </div>
@@ -6502,8 +6903,10 @@
                 return `
                   <div class="py-2.5 flex items-center justify-between gap-4">
                     <div class="min-w-0">
+                      ${item.task.isAsap ? `<span class="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 mr-1.5 align-middle" title="ASAP"></span>` : ''}
                       <span class="font-medium">${escapeHtml(item.task.title)}</span>
-                      <span class="text-zinc-400 ml-2">${escapeHtml(p.canonicalName)} · #${escapeHtml(c.name)}</span>
+                      ${item.task.isAsap ? `<span class="text-[10px] font-semibold text-rose-500 ml-1">ASAP</span>` : ''}
+                      <span class="text-zinc-400 ml-2">${escapeHtml(p.canonicalName)} · ${c.isPlaceholder ? '' : '#'}${escapeHtml(c.name)}</span>
                     </div>
                     <div class="font-mono text-zinc-600 dark:text-zinc-300 shrink-0">
                       ${item.sessions} sesji · <strong>${formatMinutes(item.mins)}</strong>
@@ -7245,7 +7648,7 @@
                 </div>
 
                 <div class="text-[11px] text-zinc-400 leading-relaxed bg-[#F5F5F7] dark:bg-[#2C2C2E]/40 p-3 rounded-xl">
-                  💡 Wszystkie te dni są automatycznie wykluczane z algorytmu terminów (SLA Dni Roboczych). Zadanie na poniedziałek awansuje do statusu ASAP już w czwartek, jeśli w piątek wypada święto lub Twój urlop.
+                  💡 Wszystkie te dni są pomijane przy odliczaniu terminów (dni robocze). Zadanie na poniedziałek pokaże w piątek „za 1 dzień rob.”, a gdy w piątek wypada święto lub Twój urlop — już w czwartek.
                 </div>
               </section>
 
@@ -7307,7 +7710,7 @@
               <div class="w-8 h-8 rounded-full bg-purple-500/10 text-purple-500 flex items-center justify-center font-mono text-sm font-semibold">4</div>
               <h3 class="text-sm font-semibold">Eisenhower & Dni Robocze</h3>
               <p class="text-xs text-zinc-400 leading-relaxed">
-                Oś pilności i ważności są rozdzielone. Pilność jest wyliczana czystą regułą matematyczną w oparciu o <strong>DNI ROBOCZE</strong> (pomijając weekendy, święta i Twoje urlopy). Zadanie z terminem na poniedziałek awansuje do statusu ASAP już w piątek!
+                Każde zadanie ma dwie niezależne osie: <strong>Pilne / Niepilne</strong> i <strong>Ważne / Nieważne</strong> — to one wyznaczają kwadrant macierzy. Przycisk <strong>ASAP</strong> oznacza zadania nagłe (czerwona kropka, widoczne w raportach). Termin nie zmienia tych ustawień: na listach widzisz odliczanie w <strong>dniach roboczych</strong> (bez weekendów, świąt i urlopów), które robi się bursztynowe na 3 dni przed terminem i czerwone dzień wcześniej.
               </p>
             </div>
 
@@ -7441,10 +7844,10 @@
       document.getElementById('cemTitle').value = '';
       document.getElementById('cemDateISO').value = defaultDateISO || getTodayISO();
       document.getElementById('cemEndDateISO').value = '';
-      if (document.getElementById('cemStartTime')) document.getElementById('cemStartTime').value = '';
-      if (document.getElementById('cemEndTime')) document.getElementById('cemEndTime').value = '';
+      setCemTime('start', '');
+      setCemTime('end', '');
       if (document.getElementById('cemRecurrence')) document.getElementById('cemRecurrence').value = 'NONE';
-      document.getElementById('cemDurationMinutes').value = '60';
+      setCalendarDuration(60, { keepEnd: true }); // także podświetlenie przycisku 1h
       document.getElementById('cemAffectsCapacity').checked = true;
       document.getElementById('cemNotes').value = '';
 
@@ -7455,10 +7858,10 @@
           document.getElementById('cemTitle').value = evt.title || '';
           document.getElementById('cemDateISO').value = evt.dateISO || getTodayISO();
           document.getElementById('cemEndDateISO').value = evt.endDateISO || '';
-          if (document.getElementById('cemStartTime')) document.getElementById('cemStartTime').value = evt.startTime || '';
-          if (document.getElementById('cemEndTime')) document.getElementById('cemEndTime').value = evt.endTime || '';
+          setCemTime('start', evt.startTime || '');
+          setCemTime('end', evt.endTime || '');
           if (document.getElementById('cemRecurrence')) document.getElementById('cemRecurrence').value = evt.recurrence || 'NONE';
-          document.getElementById('cemDurationMinutes').value = evt.durationMinutes || 60;
+          setCalendarDuration(evt.durationMinutes || 60, { keepEnd: true });
           document.getElementById('cemAffectsCapacity').checked = evt.affectsCapacity !== false;
           document.getElementById('cemNotes').value = evt.notes || '';
           setCalendarModalType(evt.type || 'MEETING');
@@ -7477,36 +7880,175 @@
       }, 50);
     }
 
-    function onCemTimeChange() {
-      const startEl = document.getElementById('cemStartTime');
-      const endEl = document.getElementById('cemEndTime');
-      if (!startEl || !endEl) return;
-      const start = startEl.value;
-      const end = endEl.value;
-      if (start && end) {
-        const p1 = start.split(':');
-        const p2 = end.split(':');
-        if (p1.length >= 2 && p2.length >= 2) {
-          const min1 = parseInt(p1[0], 10) * 60 + parseInt(p1[1], 10);
-          const min2 = parseInt(p2[0], 10) * 60 + parseInt(p2[1], 10);
-          if (min2 > min1) {
-            const diff = min2 - min1;
-            setCalendarDuration(diff);
-          }
-        }
-      } else if (start && !end) {
-        const dur = parseInt(document.getElementById('cemDurationMinutes').value, 10) || 60;
-        const p = start.split(':');
-        if (p.length >= 2) {
-          const totalEndMin = parseInt(p[0], 10) * 60 + parseInt(p[1], 10) + dur;
-          const endH = Math.floor(totalEndMin / 60) % 24;
-          const endM = totalEndMin % 60;
-          endEl.value = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
-        }
+    // Spotkania w pełnych kwadransach: godziny co 15 min, czas trwania wielokrotnością 15 min
+    function snapTimeToQuarter(value) {
+      if (!value || !/^\d{1,2}:\d{2}/.test(value)) return value || '';
+      const [h, m] = value.split(':').map(Number);
+      let total = Math.round((h * 60 + m) / 15) * 15;
+      if (total >= 24 * 60) total = 24 * 60 - 15;
+      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    }
+
+    function snapMinutesToQuarter(min) {
+      const n = parseInt(min, 10);
+      if (!n || n < 15) return 15;
+      return Math.min(480, Math.round(n / 15) * 15);
+    }
+
+    function timeToMinutes(value) {
+      if (!value) return null;
+      const [h, m] = value.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function minutesToTime(total) {
+      total = Math.max(0, Math.min(total, 24 * 60 - 15));
+      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    }
+
+    // Godziny spotkań: pole wygląda jak zwykłe pole godziny, ale lista wyboru ma wyłącznie pełne kwadranse
+    // (natywny wybór czasu w Chrome dokłada bieżącą minutę i przewija listy — dlatego własna lista)
+    const CEM_TIME_OPTIONS = {
+      hours: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')),
+      minutes: ['00', '15', '30', '45']
+    };
+    let cemOpenPicker = null; // 'start' | 'end' | null
+
+    // Wpisany tekst → HH:MM w pełnym kwadransie ('930', '9:30', '0930', '12:17' → '12:15'); błędny → ''
+    function parseTypedTime(text) {
+      const raw = String(text || '').trim();
+      if (!raw) return '';
+      let h, m;
+      const withColon = raw.match(/^(\d{1,2})[:.](\d{1,2})$/);
+      const digits = raw.replace(/\D/g, '');
+      if (withColon) { h = +withColon[1]; m = +withColon[2]; }
+      else if (/^\d{1,2}$/.test(digits)) { h = +digits; m = 0; }
+      else if (/^\d{3,4}$/.test(digits)) { h = +digits.slice(0, -2); m = +digits.slice(-2); }
+      else return '';
+      if (h > 23 || m > 59) return '';
+      return snapTimeToQuarter(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    }
+
+    function setCemTime(kind, value) {
+      const el = document.getElementById(kind === 'start' ? 'cemStartTime' : 'cemEndTime');
+      if (el) el.value = snapTimeToQuarter(value || '');
+      if (cemOpenPicker === kind) renderCemTimePicker(kind);
+    }
+
+    function renderCemTimePicker(kind) {
+      const K = kind === 'start' ? 'Start' : 'End';
+      const box = document.getElementById(`cem${K}TimePicker`);
+      const input = document.getElementById(`cem${K}Time`);
+      if (!box || !input) return;
+      const [selH, selM] = (input.value || '').split(':');
+      const btn = (part, v, selected) => `
+        <button type="button" data-part="${part}" data-value="${v}"
+          class="block w-full px-3 py-1.5 rounded-lg text-sm font-mono text-center transition ${selected
+            ? 'bg-blue-500 text-white'
+            : 'text-[#1D1D1F] dark:text-white hover:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E]'}">${v}</button>`;
+      box.innerHTML = `
+        <div class="flex gap-1 p-1.5 bg-white dark:bg-[#252528] rounded-xl shadow-xl border border-black/10 dark:border-white/10">
+          <div data-col="hour" class="w-14 max-h-56 overflow-y-auto">${CEM_TIME_OPTIONS.hours.map(h => btn('hour', h, h === selH)).join('')}</div>
+          <div data-col="minute" class="w-14">${CEM_TIME_OPTIONS.minutes.map(m => btn('minute', m, m === selM)).join('')}</div>
+        </div>`;
+      box.querySelectorAll('button[data-part]').forEach(b => {
+        b.addEventListener('mousedown', (e) => {
+          e.preventDefault();  // nie zabieraj fokusu z pola
+          e.stopPropagation(); // lista jest przerysowywana — nie traktuj tego jako kliknięcia poza polem
+          pickCemTimePart(kind, b.getAttribute('data-part'), b.getAttribute('data-value'));
+        });
+      });
+      // Pokaż zaznaczoną (albo bieżącą) godzinę bez zmiany kolejności listy 00 → 23
+      const hourCol = box.querySelector('[data-col="hour"]');
+      const focusHour = selH || String(new Date().getHours()).padStart(2, '0');
+      const target = hourCol && hourCol.querySelector(`[data-value="${focusHour}"]`);
+      if (hourCol && target) hourCol.scrollTop = Math.max(0, target.offsetTop - hourCol.offsetTop - 4);
+    }
+
+    function openCemTimePicker(kind) {
+      if (cemOpenPicker && cemOpenPicker !== kind) closeCemTimePicker();
+      cemOpenPicker = kind;
+      const box = document.getElementById(kind === 'start' ? 'cemStartTimePicker' : 'cemEndTimePicker');
+      if (!box) return;
+      box.classList.remove('hidden');
+      renderCemTimePicker(kind);
+    }
+
+    function closeCemTimePicker() {
+      ['cemStartTimePicker', 'cemEndTimePicker'].forEach(id => {
+        const box = document.getElementById(id);
+        if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+      });
+      cemOpenPicker = null;
+    }
+
+    function pickCemTimePart(kind, part, value) {
+      const input = document.getElementById(kind === 'start' ? 'cemStartTime' : 'cemEndTime');
+      if (!input) return;
+      let [h, m] = (input.value || '').split(':');
+      if (part === 'hour') { h = value; if (!m) m = '00'; }
+      else { m = value; if (!h) h = String(new Date().getHours()).padStart(2, '0'); }
+      input.value = `${h}:${m}`;
+      onCemTimeChange(input);
+      if (part === 'minute') closeCemTimePicker();
+      else renderCemTimePicker(kind);
+    }
+
+    function onCemTimeTyped(kind) {
+      const input = document.getElementById(kind === 'start' ? 'cemStartTime' : 'cemEndTime');
+      if (!input) return;
+      input.value = parseTypedTime(input.value);
+      onCemTimeChange(input);
+    }
+
+    function onCemTimeKeydown(e, kind) {
+      if (e.key === 'Escape' && cemOpenPicker) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCemTimePicker();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        onCemTimeTyped(kind);
+        closeCemTimePicker();
+      } else if (e.key === 'Tab') {
+        closeCemTimePicker();
       }
     }
 
+    // Zamknięcie listy godzin po kliknięciu poza polem
+    document.addEventListener('mousedown', (e) => {
+      if (!cemOpenPicker) return;
+      if (e.target && e.target.closest && e.target.closest('[data-cem-timepicker]')) return;
+      closeCemTimePicker();
+    });
+
+    function onCemTimeChange(srcEl = null) {
+      const startEl = document.getElementById('cemStartTime');
+      const endEl = document.getElementById('cemEndTime');
+      if (!startEl || !endEl) return;
+      if (srcEl && srcEl.value) setCemTime(srcEl === startEl ? 'start' : 'end', srcEl.value);
+      const start = timeToMinutes(startEl.value);
+      const end = timeToMinutes(endEl.value);
+      const dur = snapMinutesToQuarter(document.getElementById('cemDurationMinutes').value);
+      if (start === null) return;
+      if (srcEl === endEl && end !== null && end > start) {
+        // Zmiana końca = nowy czas trwania
+        setCalendarDuration(end - start, { keepEnd: true });
+      } else if (srcEl !== endEl) {
+        // Zmiana początku = przesuwamy koniec, czas trwania bez zmian
+        // (koniec ustawiony przed początkiem zostaje — zapis to zablokuje z komunikatem)
+        setCemTime('end', minutesToTime(start + dur));
+      }
+    }
+
+    function onCemDurationInput(el) {
+      const dur = snapMinutesToQuarter(el.value);
+      el.value = dur;
+      setCalendarDuration(dur);
+    }
+
     function closeCalendarEventModal() {
+      closeCemTimePicker();
       closeModal('calendarEventModal');
     }
 
@@ -7541,7 +8083,8 @@
       }
     }
 
-    function setCalendarDuration(min) {
+    function setCalendarDuration(min, opts = {}) {
+      min = snapMinutesToQuarter(min);
       document.getElementById('cemDurationMinutes').value = min;
       const buttons = document.querySelectorAll('.cem-dur-btn');
       buttons.forEach(btn => {
@@ -7553,15 +8096,8 @@
       });
       // Jeśli wpisano czas rozpoczęcia, zaktualizuj automatycznie czas zakończenia
       const startEl = document.getElementById('cemStartTime');
-      const endEl = document.getElementById('cemEndTime');
-      if (startEl && endEl && startEl.value && (!endEl.value || document.activeElement !== endEl)) {
-        const p = startEl.value.split(':');
-        if (p.length >= 2) {
-          const totalEndMin = parseInt(p[0], 10) * 60 + parseInt(p[1], 10) + parseInt(min, 10);
-          const endH = Math.floor(totalEndMin / 60) % 24;
-          const endM = totalEndMin % 60;
-          endEl.value = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
-        }
+      if (!opts.keepEnd && startEl && startEl.value) {
+        setCemTime('end', minutesToTime(timeToMinutes(startEl.value) + min));
       }
     }
 
@@ -7572,10 +8108,18 @@
       const title = document.getElementById('cemTitle').value.trim();
       const dateISO = document.getElementById('cemDateISO').value;
       const endDateISO = document.getElementById('cemEndDateISO').value;
-      const startTime = document.getElementById('cemStartTime') ? document.getElementById('cemStartTime').value : '';
-      const endTime = document.getElementById('cemEndTime') ? document.getElementById('cemEndTime').value : '';
+      const startTime = snapTimeToQuarter(document.getElementById('cemStartTime') ? document.getElementById('cemStartTime').value : '');
+      const endTime = snapTimeToQuarter(document.getElementById('cemEndTime') ? document.getElementById('cemEndTime').value : '');
       const recurrence = document.getElementById('cemRecurrence') ? document.getElementById('cemRecurrence').value : 'NONE';
-      const durationMinutes = parseInt(document.getElementById('cemDurationMinutes').value, 10) || 60;
+      let durationMinutes = snapMinutesToQuarter(document.getElementById('cemDurationMinutes').value || 60);
+      if (type !== 'VACATION' && startTime && endTime) {
+        const diff = timeToMinutes(endTime) - timeToMinutes(startTime);
+        if (diff <= 0) {
+          showToast('Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia');
+          return;
+        }
+        durationMinutes = diff;
+      }
       const affectsCapacity = document.getElementById('cemAffectsCapacity').checked;
       const notes = document.getElementById('cemNotes').value.trim();
 
@@ -7651,63 +8195,135 @@
     // =========================================================================
     // WYSZUKIWARKA OSÓB PO UKRYTYCH ALIASACH (AUTOCOMPLETE W LOCIE)
     // =========================================================================
-    function renderPersonDropdown(prefix) {
-      const inputEl = document.getElementById(prefix + 'PersonSearch');
-      const hiddenEl = document.getElementById(prefix + 'PersonId');
-      const dropEl = document.getElementById(prefix + 'PersonDropdown');
-      if (!inputEl || !dropEl) return;
-
-      const query = inputEl.value.toLowerCase().trim();
-      const matches = db.people.filter(p => {
-        if (!query) return true;
-        const inName = p.canonicalName.toLowerCase().includes(query);
-        const inRole = (p.roleOrDept || '').toLowerCase().includes(query);
-        const inAliases = (p.aliases || []).some(a => a.toLowerCase().includes(query));
+    // Wspólny wybór osoby (główne okno i okienko PiP): wyszukiwanie po nazwie, roli i aliasach,
+    // dodawanie nowej osoby w locie. Brak wyboru = zadanie bez osoby (nic nie jest podstawiane).
+    function findPeopleMatches(query) {
+      const q = (query || '').toLowerCase().trim();
+      if (!q) return db.people.slice();
+      return db.people.filter(p => {
+        const inName = (p.canonicalName || '').toLowerCase().includes(q);
+        const inRole = (p.roleOrDept || '').toLowerCase().includes(q);
+        const inAliases = (p.aliases || []).some(a => a.toLowerCase().includes(q));
         return inName || inRole || inAliases;
       });
+    }
+
+    function renderPersonDropdown(prefix, doc = document) {
+      const inputEl = doc.getElementById(prefix + 'PersonSearch');
+      const hiddenEl = doc.getElementById(prefix + 'PersonId');
+      const dropEl = doc.getElementById(prefix + 'PersonDropdown');
+      if (!inputEl || !dropEl) return;
+
+      // Edycja tekstu unieważnia wcześniejszy wybór, dopóki nie wybierzesz osoby z listy
+      if (hiddenEl && hiddenEl.value && getPerson(hiddenEl.value).canonicalName !== inputEl.value) {
+        hiddenEl.value = '';
+      }
+
+      const typed = inputEl.value.trim();
+      const matches = findPeopleMatches(typed);
+      const isDark = doc.documentElement.classList.contains('dark');
+      const itemCls = isDark ? 'hover:bg-[#2C2C2E] text-white' : 'hover:bg-[#F5F5F7] text-[#1D1D1F]';
 
       let html = matches.map(p => `
-        <div onclick="selectPersonFromDropdown('${prefix}', '${p.id}')"
-          class="px-3 py-2 rounded-xl text-xs hover:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] cursor-pointer flex items-center justify-between">
-          <span class="font-medium text-[#1D1D1F] dark:text-white">${escapeHtml(p.canonicalName)}</span>
+        <div data-person-id="${escapeHtml(p.id)}"
+          class="px-3 py-2 rounded-xl text-xs ${itemCls} cursor-pointer flex items-center justify-between">
+          <span class="font-medium">${escapeHtml(p.canonicalName)}</span>
           ${p.roleOrDept ? `<span class="text-[11px] text-zinc-400">${escapeHtml(p.roleOrDept)}</span>` : ''}
         </div>
       `).join('');
 
-      if (query && !db.people.some(p => p.canonicalName.toLowerCase() === query)) {
+      if (typed && !db.people.some(p => (p.canonicalName || '').toLowerCase() === typed.toLowerCase())) {
         html += `
-          <div onclick="createPersonInline('${prefix}', this.getAttribute('data-name'))" data-name="${escapeHtml(inputEl.value.trim())}"
-            class="px-3 py-2 mt-1 rounded-xl text-xs bg-[#F5F5F7] dark:bg-[#2C2C2E] font-medium cursor-pointer hover:opacity-80">
-            + Dodaj „${escapeHtml(inputEl.value.trim())}” do słownika osób
+          <div data-new-person="${escapeHtml(typed)}"
+            class="px-3 py-2 mt-1 rounded-xl text-xs ${isDark ? 'bg-[#2C2C2E] text-white' : 'bg-[#F5F5F7] text-[#1D1D1F]'} font-medium cursor-pointer hover:opacity-80">
+            + Dodaj „${escapeHtml(typed)}” do słownika osób
           </div>
         `;
       }
 
       dropEl.innerHTML = html || `<div class="px-3 py-2 text-xs text-zinc-400">Brak wyników</div>`;
+      dropEl.querySelectorAll('[data-person-id]').forEach(el => {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          selectPersonFromDropdown(prefix, el.getAttribute('data-person-id'), doc);
+        });
+      });
+      const addEl = dropEl.querySelector('[data-new-person]');
+      if (addEl) {
+        addEl.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          createPersonInline(prefix, addEl.getAttribute('data-new-person'), doc);
+        });
+      }
       dropEl.classList.remove('hidden');
     }
 
-    function selectPersonFromDropdown(prefix, personId) {
+    function selectPersonFromDropdown(prefix, personId, doc = document) {
       const p = getPerson(personId);
-      document.getElementById(prefix + 'PersonId').value = p.id;
-      document.getElementById(prefix + 'PersonSearch').value = p.canonicalName;
-      document.getElementById(prefix + 'PersonDropdown').classList.add('hidden');
+      const hidden = doc.getElementById(prefix + 'PersonId');
+      const search = doc.getElementById(prefix + 'PersonSearch');
+      const drop = doc.getElementById(prefix + 'PersonDropdown');
+      if (hidden) hidden.value = p.isPlaceholder ? '' : p.id;
+      if (search) search.value = p.isPlaceholder ? '' : p.canonicalName;
+      if (drop) drop.classList.add('hidden');
     }
 
-    function createPersonInline(prefix, newName) {
+    function createPersonInline(prefix, newName, doc = document) {
       if (!requireDb()) return;
-      if (!newName) return;
+      const name = (newName || '').trim();
+      if (!name) return;
       const newPerson = {
         id: generateId('per'),
-        canonicalName: newName,
+        canonicalName: name,
         roleOrDept: '',
-        aliases: [newName.toLowerCase()],
+        aliases: [name.toLowerCase()],
         active: true
       };
       db.people.push(newPerson);
       saveDatabase();
-      selectPersonFromDropdown(prefix, newPerson.id);
-      showToast(`Dodano „${newName}” do Słownika Osób`);
+      selectPersonFromDropdown(prefix, newPerson.id, doc);
+      showToast(`Dodano „${name}” do Słownika Osób`);
+    }
+
+    // Odczyt pola osoby przy zapisie: pusty tekst = brak osoby; tekst bez wyboru = jednoznaczne dopasowanie albo błąd
+    function resolvePersonPicker(prefix, doc = document) {
+      const hidden = doc.getElementById(prefix + 'PersonId');
+      const search = doc.getElementById(prefix + 'PersonSearch');
+      const typed = search ? search.value.trim() : '';
+      if (!typed) return { ok: true, personId: null };
+      if (hidden && hidden.value && getPerson(hidden.value).canonicalName === typed) {
+        return { ok: true, personId: hidden.value };
+      }
+      const q = typed.toLowerCase();
+      const exact = db.people.filter(p => (p.canonicalName || '').toLowerCase() === q || (p.aliases || []).some(a => a.toLowerCase() === q));
+      const candidates = exact.length ? exact : findPeopleMatches(typed);
+      if (candidates.length === 1) return { ok: true, personId: candidates[0].id };
+      return { ok: false, error: `Wybierz osobę z listy lub dodaj „${typed}” do słownika` };
+    }
+
+    // Przycisk ASAP w formularzach (główne okno, Dupochron, PiP)
+    function setFormAsap(doc, prefix, on) {
+      const hidden = doc.getElementById(prefix + 'IsAsap');
+      const btn = doc.getElementById(prefix + 'AsapBtn');
+      if (hidden) hidden.value = on ? 'true' : 'false';
+      if (btn) {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.classList.toggle('bg-rose-500', on);
+        btn.classList.toggle('text-white', on);
+        btn.classList.toggle('text-zinc-500', !on);
+        btn.classList.toggle('bg-[#F5F5F7]', !on);
+        btn.classList.toggle('dark:bg-[#2C2C2E]/70', !on);
+      }
+    }
+
+    function toggleFormAsap(doc, prefix) {
+      const hidden = doc.getElementById(prefix + 'IsAsap');
+      setFormAsap(doc, prefix, !(hidden && hidden.value === 'true'));
+    }
+
+    function readFormAsap(doc, prefix) {
+      const hidden = doc.getElementById(prefix + 'IsAsap');
+      return !!(hidden && hidden.value === 'true');
     }
 
     // Zamykanie dropdownu po kliknięciu poza nim
@@ -7781,85 +8397,6 @@
       renderApp();
     }
 
-    function quickCreateTask(title, addToMyDay = true) {
-      if (!requireDb()) return null;
-      const cleanTitle = (title || '').trim();
-      if (!cleanTitle) return null;
-
-      const currentMyDay = getMyDayTasks();
-      let willAddInMyDay = addToMyDay;
-      let limitExceededNotice = false;
-
-      if (willAddInMyDay && currentMyDay.length >= 6) {
-        willAddInMyDay = false;
-        limitExceededNotice = true;
-      }
-
-      const defaultPerson = (db.people && db.people[0]) ? db.people[0].id : 'per_wlasne';
-      const defaultCategory = (db.categories && db.categories[0]) ? db.categories[0].id : 'cat_wlasne';
-      const today = getTodayISO();
-      const newId = generateId('tsk');
-      const nowIso = new Date().toISOString();
-
-      const newTask = {
-        id: newId,
-        title: cleanTitle,
-        requesterPersonId: defaultPerson,
-        personId: defaultPerson,
-        categoryId: defaultCategory,
-        urgencyTag: 'HIGH',
-        dueDate: today,
-        originalDueDate: today,
-        importance: 'HIGH',
-        estimatedMinutes: 25,
-        recurrence: 'NONE',
-        recurrenceRule: null,
-        status: 'TODO',
-        waitingForPersonId: null,
-        waitingForReason: null,
-        waitingSince: null,
-        waitingFor: null,
-        inMyDay: willAddInMyDay,
-        isMyDay: willAddInMyDay,
-        myDayOrder: willAddInMyDay ? (currentMyDay.length + 1) : 999,
-        notesAndContext: '',
-        contextNotes: '',
-        milestones: [],
-        checklist: [],
-        createdAt: nowIso,
-        createdAtISO: nowIso,
-        auditLog: [
-          {
-            id: generateId('log'),
-            timestamp: nowIso,
-            changeType: 'CREATED',
-            reasonComment: 'Szybkie zadanie utworzone z pływającego okna PiP'
-          }
-        ]
-      };
-
-      db.tasks.push(newTask);
-      if (willAddInMyDay) {
-        db.selectedTaskId = newId;
-        timer.taskId = newId;
-        timer.plannedMinutes = 25;
-        timer.remainingSeconds = 25 * 60;
-        timer.isOvertime = false;
-        timer.overtimeSeconds = 0;
-      }
-
-      saveDatabase();
-      renderApp();
-
-      if (limitExceededNotice) {
-        showToast('Limit Ivy Lee (6 zadań) osiągnięty — zadanie dodano do kolejki ogólnej');
-      } else {
-        showToast(`Dodano zadanie do Mój Dzień: ${cleanTitle}`);
-      }
-
-      return { task: newTask, limitExceeded: limitExceededNotice };
-    }
-
     function toggleTaskMyDay(taskId) {
       if (!requireDb()) return;
       const t = db.tasks.find(x => x.id === taskId);
@@ -7884,6 +8421,59 @@
       renderApp();
     }
 
+    // =========================================================================
+    // WYKONANE KROKI MILOWE: ustawienie „Zwiń na dole” / „Przenieś na koniec” / „Bez zmian”
+    // Kolejność kroków w danych NIGDY się nie zmienia — to wyłącznie kolejność wyświetlania,
+    // więc odznaczony krok zawsze wraca na swoje miejsce.
+    // =========================================================================
+    const COMPLETED_STEPS_MODES = ['COLLAPSE', 'END', 'KEEP'];
+    const STEP_SETTLE_MS = 1500;            // tyle odhaczony krok zostaje na miejscu (czas na cofnięcie)
+    const recentlyCheckedSteps = new Map(); // milestoneId → znacznik czasu odhaczenia
+    const expandedDoneSteps = new Set();    // zadania z rozwiniętą grupą „Wykonane”
+
+    function getCompletedStepsMode() {
+      return COMPLETED_STEPS_MODES.includes(db.completedStepsMode) ? db.completedStepsMode : 'COLLAPSE';
+    }
+
+    // Czysta funkcja: { visible: kroki do wyświetlenia w kolejności, doneGroup: zwinięte wykonane, nextId }
+    function arrangeMilestonesForDisplay(milestones, mode = 'COLLAPSE', recentIds = new Set()) {
+      const list = Array.isArray(milestones) ? milestones : [];
+      const next = list.find(m => !m.isDone);
+      const settled = m => m.isDone && !recentIds.has(m.id);
+      if (mode === 'KEEP') return { visible: list.slice(), doneGroup: [], nextId: next ? next.id : null };
+      const open = list.filter(m => !settled(m));
+      const done = list.filter(settled);
+      if (mode === 'END') return { visible: open.concat(done), doneGroup: [], nextId: next ? next.id : null };
+      return { visible: open, doneGroup: done, nextId: next ? next.id : null };
+    }
+
+    function getRecentlyCheckedIds() {
+      const now = Date.now();
+      const ids = new Set();
+      recentlyCheckedSteps.forEach((ts, id) => { if (now - ts < STEP_SETTLE_MS) ids.add(id); });
+      return ids;
+    }
+
+    function toggleDoneStepsExpanded(taskId) {
+      if (expandedDoneSteps.has(taskId)) expandedDoneSteps.delete(taskId);
+      else expandedDoneSteps.add(taskId);
+      renderApp();
+      if (pipWindow && !pipWindow.closed) renderPiPContent();
+    }
+
+    function setCompletedStepsMode(mode) {
+      db.completedStepsMode = COMPLETED_STEPS_MODES.includes(mode) ? mode : 'COLLAPSE';
+      saveUiPreferences();
+      updateSettingsStepsModeUI();
+      renderApp();
+      if (pipWindow && !pipWindow.closed) renderPiPContent();
+    }
+
+    function updateSettingsStepsModeUI() {
+      const mode = getCompletedStepsMode();
+      document.querySelectorAll('input[name="settingsStepsMode"]').forEach(r => { r.checked = r.value === mode; });
+    }
+
     function toggleMilestone(taskId, milestoneId) {
       if (!requireDb()) return;
       const t = db.tasks.find(x => x.id === taskId);
@@ -7894,6 +8484,17 @@
       m.isDone = !m.isDone;
       t.milestones = list;
       t.checklist = list;
+      // Odhaczony krok zostaje chwilę na miejscu, potem przesuwa się zgodnie z ustawieniem
+      if (m.isDone && getCompletedStepsMode() !== 'KEEP') {
+        recentlyCheckedSteps.set(m.id, Date.now());
+        setTimeout(() => {
+          recentlyCheckedSteps.delete(m.id);
+          renderApp();
+          if (pipWindow && !pipWindow.closed && pipState.view === 'TIMER' && !pipState.editingMilestoneId) renderPiPContent();
+        }, STEP_SETTLE_MS + 50);
+      } else {
+        recentlyCheckedSteps.delete(m.id);
+      }
       t.auditLog.unshift({
         id: generateId('log'),
         timestamp: new Date().toISOString(),
@@ -8229,26 +8830,143 @@
         }
       }
 
-      if (changes.urgencyTag && changes.urgencyTag !== t.urgencyTag) {
+      if (changes.urgencyTag && normalizeUrgencyTag(changes.urgencyTag) !== normalizeUrgencyTag(t.urgencyTag)) {
         const oldUrg = t.urgencyTag;
-        t.urgencyTag = changes.urgencyTag;
+        t.urgencyTag = normalizeUrgencyTag(changes.urgencyTag);
         t.auditLog.unshift({
           id: generateId('log'), timestamp: nowIso, changeType: 'URGENCY_CHANGED', fieldChanged: 'Pilność',
-          oldValue: oldUrg, newValue: changes.urgencyTag, ...base
+          oldValue: oldUrg, newValue: t.urgencyTag, ...base
         });
         count++;
       }
 
-      if (changes.importance && changes.importance !== t.importance) {
+      if (changes.importance && normalizeImportance(changes.importance) !== normalizeImportance(t.importance)) {
         const oldImp = t.importance;
-        t.importance = changes.importance;
+        t.importance = normalizeImportance(changes.importance);
         t.auditLog.unshift({
           id: generateId('log'), timestamp: nowIso, changeType: 'IMPORTANCE_CHANGED', fieldChanged: 'Ważność',
-          oldValue: oldImp, newValue: changes.importance, ...base
+          oldValue: oldImp, newValue: t.importance, ...base
+        });
+        count++;
+      }
+
+      // ASAP — osobna flaga „zadanie nagłe”; każde włączenie/wyłączenie trafia do Dupochronu (raport „ASAP wg zlecającego”)
+      if (Object.prototype.hasOwnProperty.call(changes, 'isAsap') && !!changes.isAsap !== !!t.isAsap) {
+        t.isAsap = !!changes.isAsap;
+        t.auditLog.unshift({
+          id: generateId('log'), timestamp: nowIso, changeType: t.isAsap ? 'ASAP_SET' : 'ASAP_CLEARED', fieldChanged: 'ASAP',
+          oldValue: t.isAsap ? 'Nie' : 'Tak', newValue: t.isAsap ? 'Tak' : 'Nie', ...base
         });
         count++;
       }
       return count;
+    }
+
+    // =========================================================================
+    // JEDNA FUNKCJA TWORZENIA ZADANIA (formularz główny i okienko PiP)
+    // =========================================================================
+    function buildRecurrenceRule(recurrence, opts = {}, dueDate = null) {
+      if (!recurrence || recurrence === 'NONE') return null;
+      const firstDate = opts.firstDate || dueDate || getTodayISO();
+      const first = parseLocalDate(firstDate);
+      const firstWeekday = first.getDay() >= 1 && first.getDay() <= 5 ? first.getDay() : 1;
+      return {
+        pattern: recurrence === 'MONTHLY' ? (opts.pattern || 'DAY_OF_MONTH') : (recurrence === 'WEEKLY' ? 'WEEKLY_DAY' : 'STANDARD'),
+        day: parseInt(opts.day, 10) || first.getDate(),
+        weekday: parseInt(opts.weekday, 10) || firstWeekday,
+        firstDate
+      };
+    }
+
+    function buildWaitingFor(personId, reason, followUpDate, sinceISO = new Date().toISOString()) {
+      return {
+        personId: personId || null,
+        reason: (reason || '').trim() || 'Oczekiwanie na informację / akceptację',
+        followUpDate: followUpDate || null,
+        sinceISO
+      };
+    }
+
+    function createTask(data) {
+      const title = (data.title || '').trim();
+      if (!title) return { error: 'Wpisz tytuł zadania' };
+      const nowIso = new Date().toISOString();
+      const personId = data.personId || null;
+      const categoryId = data.categoryId || null;
+      const isWaiting = !!data.isWaiting;
+      const isAsap = !!data.isAsap;
+
+      // Strażnik 1.1: limit Ivy Lee (max 6 zadań w Mój Dzień)
+      let inMyDay = !!data.inMyDay && !isWaiting;
+      let limitExceeded = false;
+      if (inMyDay && getMyDayTasks().length >= 6) {
+        inMyDay = false;
+        limitExceeded = true;
+      }
+
+      const recurrence = data.recurrence || 'NONE';
+      let dueDate = data.dueDate || null;
+      const recurrenceRule = buildRecurrenceRule(recurrence, data.recurrenceRule || {}, dueDate);
+      if (recurrenceRule && !dueDate) dueDate = recurrenceRule.firstDate;
+
+      const waitingFor = isWaiting ? buildWaitingFor(data.waitingPersonId || personId, data.waitingReason, data.waitingFollowUp, nowIso) : null;
+      const milestones = (Array.isArray(data.milestones) ? data.milestones : String(data.milestonesText || '').split('\n').map(parseMilestoneLine).filter(Boolean))
+        .map(m => ({ id: generateId('m'), title: m.title, isDone: !!m.isDone }));
+      const notes = (data.notesAndContext || '').trim();
+
+      const task = {
+        id: generateId('tsk'),
+        title,
+        requesterPersonId: personId,
+        personId,
+        categoryId,
+        urgencyTag: normalizeUrgencyTag(data.urgencyTag),
+        isAsap,
+        importance: normalizeImportance(data.importance || 'IMPORTANT'),
+        dueDate,
+        originalDueDate: dueDate,
+        estimatedMinutes: parseInt(data.estimatedMinutes, 10) || 25,
+        recurrence,
+        recurrenceRule,
+        status: isWaiting ? 'WAITING_FOR' : 'TODO',
+        waitingForPersonId: waitingFor ? waitingFor.personId : null,
+        waitingForReason: waitingFor ? waitingFor.reason : null,
+        waitingSince: waitingFor ? waitingFor.sinceISO : null,
+        waitingFor,
+        inMyDay,
+        isMyDay: inMyDay,
+        myDayOrder: inMyDay ? getMyDayTasks().length + 1 : null,
+        notesAndContext: notes,
+        contextNotes: notes,
+        milestones,
+        checklist: milestones,
+        createdAt: nowIso,
+        createdAtISO: nowIso,
+        auditLog: [{
+          id: generateId('log'),
+          timestamp: nowIso,
+          changeType: 'CREATED',
+          reasonComment: `Utworzono zadanie${dueDate ? ' (termin: ' + dueDate + ')' : ''}${isWaiting ? ' [Czekam na kogoś]' : ''}${data.source ? ' · ' + data.source : ''}`
+        }]
+      };
+      if (isAsap) {
+        task.auditLog.unshift({
+          id: generateId('log'), timestamp: nowIso, changeType: 'ASAP_SET', fieldChanged: 'ASAP',
+          oldValue: 'Nie', newValue: 'Tak', initiatedByPersonId: personId, reasonComment: 'Zadanie utworzone jako ASAP'
+        });
+      }
+      db.tasks.unshift(task);
+      if (inMyDay) db.selectedTaskId = task.id;
+      return { task, limitExceeded };
+    }
+
+    // Przycisk ASAP przy istniejącym zadaniu: zmiana przez Dupochron (kto zgłosił + powód, można pominąć)
+    function toggleTaskAsap(taskId) {
+      if (!requireDb()) return;
+      const t = db.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      openDupochronModal(taskId, 'DEADLINE', { isAsap: !t.isAsap });
+      dupochronContext.pendingFormChanges = false; // „Zamknij” = anuluj (to nie są zmiany z formularza)
     }
 
     function openDupochronModal(taskId, mode = 'DEADLINE', prefill = null) {
@@ -8264,8 +8982,8 @@
       const skipBtn = document.getElementById('dpSkipReasonBtn');
 
       const defaultPerson = getPerson(t.requesterPersonId || t.personId);
-      document.getElementById('dpPersonId').value = defaultPerson.id;
-      document.getElementById('dpPersonSearch').value = defaultPerson.canonicalName;
+      document.getElementById('dpPersonId').value = defaultPerson.isPlaceholder ? '' : defaultPerson.id;
+      document.getElementById('dpPersonSearch').value = defaultPerson.isPlaceholder ? '' : defaultPerson.canonicalName;
       document.getElementById('dpComment').value = '';
 
       if (mode === 'WAITING_FOR') {
@@ -8282,12 +9000,17 @@
         const pf = prefill || {};
         dupochronContext.pendingFormChanges = !!prefill;
         if (prefill) {
-          document.getElementById('dupochronBadge').textContent = 'Zmiana z formularza · Dupochron';
+          const onlyAsap = Object.keys(prefill).length === 1 && 'isAsap' in prefill;
+          document.getElementById('dupochronBadge').textContent = onlyAsap
+            ? (prefill.isAsap ? 'Oznaczenie ASAP · Dupochron' : 'Zdjęcie oznaczenia ASAP · Dupochron')
+            : 'Zmiana z formularza · Dupochron';
+          if (onlyAsap) document.getElementById('dpPersonLabel').innerHTML = 'Kto zgłosił zadanie jako nagłe? <span class="opacity-70">(wpisz alias, np. gp, szef)</span>';
         }
         // Brak terminu = puste pole (nie podstawiamy dzisiejszej daty)
         document.getElementById('dpNewDate').value = ('dueDate' in pf ? pf.dueDate : t.dueDate) || '';
-        document.getElementById('dpNewUrgency').value = pf.urgencyTag || t.urgencyTag || 'NORMAL';
-        document.getElementById('dpNewImportance').value = pf.importance || t.importance || 'HIGH';
+        document.getElementById('dpNewUrgency').value = normalizeUrgencyTag(pf.urgencyTag || t.urgencyTag);
+        document.getElementById('dpNewImportance').value = normalizeImportance(pf.importance || t.importance);
+        setFormAsap(document, 'dp', 'isAsap' in pf ? !!pf.isAsap : !!t.isAsap);
         dateSection.classList.remove('hidden');
         skipBtn.classList.remove('hidden');
         selectDpReason('HIGHER_PRIORITY_INJECTION', '');
@@ -8326,7 +9049,9 @@
       const t = db.tasks.find(x => x.id === dupochronContext.taskId);
       if (!t) return;
 
-      const personId = document.getElementById('dpPersonId').value || t.requesterPersonId || t.personId;
+      const dpRes = resolvePersonPicker('dp');
+      if (!dpRes.ok && !skipReason) { showToast(dpRes.error); return; }
+      const personId = (dpRes.ok && dpRes.personId) || (dupochronContext.mode === 'WAITING_FOR' ? (t.requesterPersonId || t.personId || null) : null);
       const comment = skipReason ? 'Zmiana bez podania powodu' : (document.getElementById('dpComment').value.trim() || 'Zmiana parametrów zadania');
 
       if (dupochronContext.mode === 'WAITING_FOR') {
@@ -8359,7 +9084,8 @@
         const changed = applyTaskPriorityChanges(t, {
           dueDate: document.getElementById('dpNewDate').value || null,
           urgencyTag: document.getElementById('dpNewUrgency').value,
-          importance: document.getElementById('dpNewImportance').value
+          importance: document.getElementById('dpNewImportance').value,
+          isAsap: readFormAsap(document, 'dp')
         }, {
           personId: skipReason ? null : personId,
           reasonCategory: skipReason ? null : dupochronContext.selectedReasonCategory,
@@ -8546,7 +9272,7 @@
     function openTaskModal(taskId = null) {
       if (!requireDb()) return;
       const catSelect = document.getElementById('tmCategoryId');
-      catSelect.innerHTML = `<option value="">-- Wybierz kategorię (opcjonalnie) --</option>` +
+      catSelect.innerHTML = `<option value="">Bez kategorii</option>` +
         db.categories.map(c => `<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join('');
 
       const delBtn = document.getElementById('tmDeleteBtn');
@@ -8562,9 +9288,10 @@
         document.getElementById('tmPersonId').value = p ? p.id : '';
         document.getElementById('tmPersonSearch').value = p ? p.canonicalName : '';
         document.getElementById('tmCategoryId').value = t.categoryId || '';
-        document.getElementById('tmUrgencyTag').value = t.urgencyTag || 'NORMAL';
+        document.getElementById('tmUrgencyTag').value = normalizeUrgencyTag(t.urgencyTag);
+        setFormAsap(document, 'tm', !!t.isAsap);
         document.getElementById('tmDueDate').value = t.dueDate || '';
-        document.getElementById('tmImportance').value = t.importance || 'HIGH';
+        document.getElementById('tmImportance').value = normalizeImportance(t.importance);
 
         // Estymacja
         const est = parseInt(t.estimatedMinutes, 10) || 25;
@@ -8647,9 +9374,10 @@
         document.getElementById('tmPersonId').value = '';
         document.getElementById('tmPersonSearch').value = '';
         document.getElementById('tmCategoryId').value = '';
-        document.getElementById('tmUrgencyTag').value = 'NORMAL';
+        document.getElementById('tmUrgencyTag').value = 'NOT_URGENT';
+        setFormAsap(document, 'tm', false);
         document.getElementById('tmDueDate').value = '';
-        document.getElementById('tmImportance').value = 'HIGH';
+        document.getElementById('tmImportance').value = 'IMPORTANT';
 
         // Estymacja - czysty start
         document.getElementById('tmEstMinutes').value = 25;
@@ -8711,162 +9439,120 @@
         return;
       }
 
-      const personId = document.getElementById('tmPersonId').value || (db.people[0] && db.people[0].id) || 'per_wlasne';
-      const categoryId = document.getElementById('tmCategoryId').value || (db.categories[0] && db.categories[0].id) || 'cat_wlasne';
-      const urgencyTag = document.getElementById('tmUrgencyTag').value || 'NORMAL';
-      let dueDate = document.getElementById('tmDueDate').value || null;
-      const importance = document.getElementById('tmImportance').value || 'HIGH';
+      // Osoba i kategoria są opcjonalne — brak wyboru = puste pole (nic nie jest podstawiane)
+      const personRes = resolvePersonPicker('tm');
+      if (!personRes.ok) { showToast(personRes.error); return; }
+      const personId = personRes.personId;
+      const categoryId = document.getElementById('tmCategoryId').value || null;
+      const urgencyTag = normalizeUrgencyTag(document.getElementById('tmUrgencyTag').value);
+      const isAsap = readFormAsap(document, 'tm');
+      const dueDate = document.getElementById('tmDueDate').value || null;
+      const importance = normalizeImportance(document.getElementById('tmImportance').value);
       const estimatedMinutes = parseInt(document.getElementById('tmEstMinutes').value, 10) || 25;
-      const recurrence = document.getElementById('tmRecurrence').value;
-      let inMyDay = document.getElementById('tmInMyDay').checked;
+      const recurrence = document.getElementById('tmRecurrence').value || 'NONE';
+      const recurrenceOpts = {
+        firstDate: document.getElementById('tmRecurrenceFirstDate').value || null,
+        pattern: document.getElementById('tmRecurrenceMonthlyRule').value,
+        day: document.getElementById('tmRecurrenceDaySelect').value,
+        weekday: document.getElementById('tmRecurrenceWeekdaySelect').value
+      };
+      const inMyDay = document.getElementById('tmInMyDay').checked;
       const notesAndContext = document.getElementById('tmNotes').value;
+      const milestonesText = document.getElementById('tmMilestonesText').value;
 
-      // Cykliczność reguła
-      let recurrenceRule = null;
-      if (recurrence && recurrence !== 'NONE') {
-        const firstDate = document.getElementById('tmRecurrenceFirstDate').value || dueDate || getTodayISO();
-        if (!dueDate) {
-          dueDate = firstDate;
-        }
-        const rulePattern = document.getElementById('tmRecurrenceMonthlyRule').value;
-        const ruleDay = parseInt(document.getElementById('tmRecurrenceDaySelect').value, 10) || 10;
-        const ruleWeekday = parseInt(document.getElementById('tmRecurrenceWeekdaySelect').value, 10) || 2;
-        recurrenceRule = {
-          pattern: recurrence === 'MONTHLY' ? rulePattern : (recurrence === 'WEEKLY' ? 'WEEKLY_DAY' : 'STANDARD'),
-          day: ruleDay,
-          weekday: ruleWeekday,
-          firstDate
-        };
-      }
-
-      // Opcja Czekam na kogoś
       const isWaiting = document.getElementById('tmWaitingToggle').checked;
-      let waitingForPersonId = null;
-      let waitingForReason = null;
-      let waitingSince = null;
-      let waitingFor = null;
-
+      let waitingPersonId = null;
       if (isWaiting) {
-        waitingForPersonId = document.getElementById('tmWaitingPersonId').value || personId;
-        waitingForReason = document.getElementById('tmWaitingReason').value.trim() || 'Oczekiwanie na informację / akceptację';
-        const followUp = document.getElementById('tmWaitingFollowUp').value || null;
-        waitingSince = new Date().toISOString();
-        waitingFor = {
-          personId: waitingForPersonId,
-          reason: waitingForReason,
-          followUpDate: followUp
-        };
-        inMyDay = false;
+        const wRes = resolvePersonPicker('tmWaiting');
+        if (!wRes.ok) { showToast(wRes.error); return; }
+        waitingPersonId = wRes.personId || personId;
+      }
+      const waitingReason = document.getElementById('tmWaitingReason').value;
+      const waitingFollowUp = document.getElementById('tmWaitingFollowUp').value || null;
+
+      if (!id) {
+        const res = createTask({
+          title, personId, categoryId, urgencyTag, isAsap, importance, dueDate, estimatedMinutes,
+          recurrence, recurrenceRule: recurrenceOpts, inMyDay, isWaiting, waitingPersonId, waitingReason,
+          waitingFollowUp, milestonesText, notesAndContext
+        });
+        if (res.error) { showToast(res.error); return; }
+        if (res.limitExceeded) showToast('Kolejka Ivy Lee ma już 6 zadań — zadanie zapisano poza Mój Dzień');
+        else showToast(isWaiting ? 'Dodano zadanie oczekujące na odpowiedź' : 'Dodano nowe zadanie');
+        closeTaskModal();
+        saveDatabase();
+        renderApp();
+        return;
       }
 
-      // Strażnik 1.1: Ścisła walidacja limitu Ivy Lee (max 6 zadań w Mój Dzień)
+      const t = db.tasks.find(x => x.id === id);
+      if (!t) return;
+
+      // Strażnik 1.1: limit Ivy Lee przy dodawaniu istniejącego zadania do Mój Dzień
+      let wantInMyDay = inMyDay && !isWaiting;
       const currentMyDay = getMyDayTasks();
-      const isAlreadyInMyDay = id && currentMyDay.some(t => t.id === id);
-      if (inMyDay && !isAlreadyInMyDay && currentMyDay.length >= 6) {
-        inMyDay = false;
+      if (wantInMyDay && !currentMyDay.some(x => x.id === id) && currentMyDay.length >= 6) {
+        wantInMyDay = false;
         showToast('Kolejka Ivy Lee ma już 6 zadań — zadanie zapisano poza Mój Dzień');
       }
 
-      const rawLines = document.getElementById('tmMilestonesText').value
-        .split('\n')
-        .map(s => s.trim())
-        .filter(Boolean);
+      const nowIso = new Date().toISOString();
+      t.title = title;
+      t.requesterPersonId = personId;
+      t.personId = personId;
+      t.categoryId = categoryId;
+      // Termin, pilność, ASAP i ważność NIE są zmieniane tutaj — przechodzą przez Dupochron (niżej)
+      t.estimatedMinutes = estimatedMinutes;
+      t.recurrence = recurrence;
+      t.recurrenceRule = buildRecurrenceRule(recurrence, recurrenceOpts, dueDate || t.dueDate);
+      if (wantInMyDay && !(t.inMyDay || t.isMyDay)) t.myDayOrder = currentMyDay.length + 1;
+      t.inMyDay = wantInMyDay;
+      t.isMyDay = wantInMyDay;
+      t.notesAndContext = notesAndContext;
+      t.contextNotes = notesAndContext;
 
-      const parsedMilestones = rawLines.map(parseMilestoneLine).filter(Boolean);
-
-      if (id) {
-        const t = db.tasks.find(x => x.id === id);
-        if (t) {
-          const oldDue = t.dueDate;
-          const oldUrg = t.urgencyTag;
-          const oldImp = t.importance;
-
-          t.title = title;
-          t.requesterPersonId = personId;
-          t.personId = personId;
-          t.categoryId = categoryId;
-          // Termin, pilność i ważność NIE są zmieniane tutaj — przechodzą przez Dupochron (niżej)
-          t.estimatedMinutes = estimatedMinutes;
-          t.recurrence = recurrence;
-          t.recurrenceRule = recurrenceRule;
-          t.inMyDay = inMyDay;
-          t.isMyDay = inMyDay;
-          t.notesAndContext = notesAndContext;
-          t.contextNotes = notesAndContext;
-
-          if (isWaiting) {
-            t.status = 'WAITING_FOR';
-            t.waitingForPersonId = waitingForPersonId;
-            t.waitingForReason = waitingForReason;
-            t.waitingSince = t.waitingSince || waitingSince;
-            t.waitingFor = waitingFor;
-          } else if (t.status === 'WAITING_FOR') {
-            t.status = 'TODO';
-            t.waitingForPersonId = null;
-            t.waitingForReason = null;
-            t.waitingSince = null;
-            t.waitingFor = null;
-          }
-
-          // Dopasuj istniejące identyfikatory kroków oraz zachowaj status ukończenia
-          const existingList = t.milestones || t.checklist || [];
-          t.milestones = parsedMilestones.map((pm, idx) => {
-            const matchByTitle = existingList.find(em => em.title === pm.title);
-            const mId = matchByTitle ? matchByTitle.id : (existingList[idx] ? existingList[idx].id : generateId('m'));
-            return {
-              id: mId,
-              title: pm.title,
-              isDone: pm.isDone
-            };
+      if (isWaiting) {
+        const wasWaiting = t.status === 'WAITING_FOR';
+        const wf = buildWaitingFor(waitingPersonId, waitingReason, waitingFollowUp, wasWaiting ? (t.waitingSince || nowIso) : nowIso);
+        t.status = 'WAITING_FOR';
+        t.waitingFor = wf;
+        t.waitingForPersonId = wf.personId;
+        t.waitingForReason = wf.reason;
+        t.waitingSince = wf.sinceISO;
+        if (!wasWaiting) {
+          t.auditLog.unshift({
+            id: generateId('log'), timestamp: nowIso, changeType: 'STATUS_CHANGED', fieldChanged: 'Status',
+            oldValue: 'Do zrobienia', newValue: `Czekam na: ${getPerson(wf.personId).canonicalName}`,
+            initiatedByPersonId: wf.personId, reasonCategory: 'WAITING', reasonComment: wf.reason
           });
-          t.checklist = t.milestones;
-
-          const dueChanged = (oldDue || null) !== (dueDate || null);
-          if (dueChanged || oldUrg !== urgencyTag || oldImp !== importance) {
-            pendingDupochronPrefill = { taskId: t.id, prefill: { dueDate, urgencyTag, importance } };
-          }
         }
-        showToast('Zaktualizowano zadanie');
-      } else {
-        const newTask = {
-          id: generateId('tsk'),
-          title,
-          requesterPersonId: personId,
-          personId,
-          categoryId,
-          urgencyTag,
-          dueDate,
-          originalDueDate: dueDate,
-          importance,
-          estimatedMinutes,
-          recurrence,
-          recurrenceRule,
-          status: isWaiting ? 'WAITING_FOR' : 'TODO',
-          waitingForPersonId: isWaiting ? waitingForPersonId : null,
-          waitingForReason: isWaiting ? waitingForReason : null,
-          waitingSince: isWaiting ? waitingSince : null,
-          waitingFor: isWaiting ? waitingFor : null,
-          inMyDay,
-          isMyDay: inMyDay,
-          myDayOrder: inMyDay ? getMyDayTasks().length + 1 : null,
-          notesAndContext,
-          contextNotes: notesAndContext,
-          milestones: parsedMilestones.map(pm => ({ id: generateId('m'), title: pm.title, isDone: pm.isDone })),
-          checklist: null,
-          createdAt: new Date().toISOString(),
-          createdAtISO: new Date().toISOString(),
-          auditLog: [{
-            id: generateId('log'),
-            timestamp: new Date().toISOString(),
-            changeType: 'CREATED',
-            reasonComment: `Utworzono zadanie${dueDate ? ' (termin: ' + dueDate + ')' : ''}${isWaiting ? ' [Czekam na kogoś]' : ''}`
-          }]
-        };
-        newTask.checklist = newTask.milestones;
-        db.tasks.unshift(newTask);
-        if (inMyDay) db.selectedTaskId = newTask.id;
-        showToast(isWaiting ? 'Dodano zadanie oczekujące na odpowiedź' : 'Dodano nowe zadanie');
+      } else if (t.status === 'WAITING_FOR') {
+        t.status = 'TODO';
+        t.waitingForPersonId = null;
+        t.waitingForReason = null;
+        t.waitingSince = null;
+        t.waitingFor = null;
+        t.auditLog.unshift({
+          id: generateId('log'), timestamp: nowIso, changeType: 'STATUS_CHANGED', fieldChanged: 'Status',
+          oldValue: 'Czekam na', newValue: 'Do zrobienia', reasonComment: 'Wznowiono w formularzu zadania'
+        });
       }
+
+      // Dopasuj istniejące identyfikatory kroków oraz zachowaj status ukończenia
+      const parsedMilestones = milestonesText.split('\n').map(x => x.trim()).filter(Boolean).map(parseMilestoneLine).filter(Boolean);
+      const existingList = t.milestones || t.checklist || [];
+      t.milestones = parsedMilestones.map((pm, idx) => {
+        const matchByTitle = existingList.find(em => em.title === pm.title);
+        const mId = matchByTitle ? matchByTitle.id : (existingList[idx] ? existingList[idx].id : generateId('m'));
+        return { id: mId, title: pm.title, isDone: pm.isDone };
+      });
+      t.checklist = t.milestones;
+
+      const dueChanged = (t.dueDate || null) !== (dueDate || null);
+      if (dueChanged || normalizeUrgencyTag(t.urgencyTag) !== urgencyTag || normalizeImportance(t.importance) !== importance || !!t.isAsap !== isAsap) {
+        pendingDupochronPrefill = { taskId: t.id, prefill: { dueDate, urgencyTag, importance, isAsap } };
+      }
+      showToast('Zaktualizowano zadanie');
 
       closeTaskModal();
       saveDatabase();
@@ -9808,7 +10494,7 @@
       rows.push(['--- TABELA 1: REJESTR ZADAŃ ---']);
       rows.push([
         'ID Zadania', 'Tytul', 'Dla kogo', 'Rola/Dzial', 'Kategoria',
-        'Pilnosc Tag', 'Efektywna Pilnosc', 'Waznosc', 'Termin (Deadline)', 'Pierwotny Deadline',
+        'Pilnosc', 'ASAP', 'Waznosc', 'Kwadrant', 'Termin (Deadline)', 'Dni rob. do terminu', 'Pierwotny Deadline',
         'Status', 'W Moj Dzien', 'Estymacja (min)', 'Czas calkowity (min)', 'Liczba sesji',
         'Kroki ukonczone', 'Kroki lacznie', 'Data utworzenia', 'Data ukonczenia'
       ]);
@@ -9816,7 +10502,7 @@
       db.tasks.forEach(t => {
         const p = getPerson(t.requesterPersonId || t.personId);
         const c = getCategory(t.categoryId);
-        const eff = computeEffectiveUrgency(t);
+        const eff = getTaskPriority(t);
         const logs = db.timeLogs.filter(l => l.taskId === t.id);
         const totalMin = logs.reduce((acc, l) => acc + (l.totalMinutes || l.durationMinutes || 0), 0);
         const mList = t.milestones || t.checklist || [];
@@ -9828,10 +10514,12 @@
           `"${p.canonicalName}"`,
           `"${p.roleOrDept || ''}"`,
           `"${c.name}"`,
-          t.urgencyTag || '',
-          eff.level,
-          t.importance || '',
+          eff.isUrgent ? 'Pilne' : 'Niepilne',
+          eff.isAsap ? 'TAK' : 'NIE',
+          eff.isImportant ? 'Wazne' : 'Niewazne',
+          `Q${eff.quadrant}`,
           t.dueDate || '',
+          (() => { const d = getDeadlineInfo(t); return d.daysLeft === null || d.daysLeft === undefined ? '' : d.daysLeft; })(),
           t.originalDueDate || '',
           t.status,
           (t.inMyDay || t.isMyDay) ? 'TAK' : 'NIE',
@@ -9893,8 +10581,8 @@
             log.timestamp || '',
             log.changeType || '',
             log.fieldChanged || '',
-            `"${(log.oldValue || '').replace(/"/g, '""')}"`,
-            `"${(log.newValue || '').replace(/"/g, '""')}"`,
+            `"${formatAuditValue(log, log.oldValue).replace(/"/g, '""')}"`,
+            `"${formatAuditValue(log, log.newValue).replace(/"/g, '""')}"`,
             `"${initiator}"`,
             log.reasonCategory || '',
             `"${(log.reasonComment || '').replace(/"/g, '""')}"`

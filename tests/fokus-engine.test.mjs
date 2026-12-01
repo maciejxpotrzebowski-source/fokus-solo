@@ -16,94 +16,85 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
   // =========================================================================
   // 1. STRAŻNIK 1.3: MACIERZ EISENHOWERA I ALGORYTM PILNOŚCI MAX (DNI ROBOCZE)
   // =========================================================================
-  describe('1. Algorytm Efektywnej Pilności (Reguła MAX & Dni Robocze)', () => {
-    const URGENCY_WEIGHT = { LAST: 1, NORMAL: 2, HIGH: 3, ASAP: 4 };
-
-    // Prawdziwa implementacja z release/Fokus.html (dziś = todayISO, urlopy z calendarEvents)
-    function computeEffectiveUrgency(task, todayISO = '2026-11-06', calendarEvents = []) {
-      return loadFokus({ today: todayISO }).computeEffectiveUrgency(task, calendarEvents);
+  describe('1. Macierz Eisenhowera (atrybuty) i odliczanie terminu w dniach roboczych', () => {
+    // Prawdziwe funkcje z release/Fokus.html; dziś = todayISO, urlopy z calendarEvents (db)
+    function deadline(task, todayISO = '2026-11-06', calendarEvents = []) {
+      const f = loadFokus({ today: todayISO, db: { tasks: [], people: [], categories: [], timeLogs: [], calendarEvents } });
+      return f.getDeadlineInfo({ status: 'TODO', ...task });
     }
+    const { getTaskPriority, normalizeUrgencyTag, normalizeImportance } = loadFokus();
 
-    test('W piątek zadanie z terminem na poniedziałek awansuje do ASAP (1 dzień roboczy)', () => {
+    test('Kwadrant wynika wyłącznie z atrybutów: termin NIE zmienia pilności', () => {
+      const p = getTaskPriority({ urgencyTag: 'NOT_URGENT', importance: 'IMPORTANT', dueDate: '2026-11-06' });
+      assert.equal(p.isUrgent, false);
+      assert.equal(p.quadrant, 2);
+      assert.equal(getTaskPriority({ urgencyTag: 'URGENT', importance: 'IMPORTANT' }).quadrant, 1);
+      assert.equal(getTaskPriority({ urgencyTag: 'URGENT', importance: 'NOT_IMPORTANT' }).quadrant, 3);
+      assert.equal(getTaskPriority({ urgencyTag: 'NOT_URGENT', importance: 'NOT_IMPORTANT' }).quadrant, 4);
+    });
+
+    test('ASAP to osobna flaga: zadanie nagłe jest zawsze pilne (czerwona kropka)', () => {
+      const p = getTaskPriority({ urgencyTag: 'NOT_URGENT', isAsap: true, importance: 'NOT_IMPORTANT' });
+      assert.equal(p.level, 'ASAP');
+      assert.equal(p.isUrgent, true);
+      assert.equal(p.quadrant, 3);
+    });
+
+    test('Stare wartości są mapowane tak, by kwadrant się nie zmienił', () => {
+      assert.equal(normalizeUrgencyTag('ASAP'), 'URGENT');
+      assert.equal(normalizeUrgencyTag('HIGH'), 'URGENT');
+      assert.equal(normalizeUrgencyTag('NORMAL'), 'NOT_URGENT');
+      assert.equal(normalizeUrgencyTag('LAST'), 'NOT_URGENT');
+      assert.equal(normalizeImportance('CRITICAL'), 'IMPORTANT');
+      assert.equal(normalizeImportance('HIGH'), 'IMPORTANT');
+      assert.equal(normalizeImportance('NORMAL'), 'NOT_IMPORTANT');
+      assert.equal(normalizeImportance('LOW'), 'NOT_IMPORTANT');
+      assert.equal(getTaskPriority({ urgencyTag: 'HIGH', importance: 'CRITICAL' }).quadrant, 1);
+      assert.equal(getTaskPriority({ urgencyTag: 'LAST', importance: 'LOW' }).quadrant, 4);
+    });
+
+    test('W piątek zadanie na poniedziałek: „za 1 dzień rob.” (czerwone)', () => {
       // 2026-11-06 to piątek, 2026-11-09 to poniedziałek
-      const task = {
-        urgencyTag: 'LAST',
-        dueDate: '2026-11-09',
-        importance: 'HIGH'
-      };
-      const result = computeEffectiveUrgency(task, '2026-11-06');
-      assert.equal(result.daysLeft, 1, 'Powinien pozostać dokładnie 1 dzień roboczy');
-      assert.equal(result.level, 'ASAP');
-      assert.equal(result.weight, 4);
-      assert.equal(result.boostedByDate, true);
+      const d = deadline({ dueDate: '2026-11-09' }, '2026-11-06');
+      assert.equal(d.daysLeft, 1);
+      assert.equal(d.tone, 'critical');
+      assert.equal(d.text, 'za 1 dzień rob.');
     });
 
-    test('W czwartek zadanie na poniedziałek awansuje do ASAP, jeśli w piątek jest urlop', () => {
-      // 2026-11-05 to czwartek, 2026-11-06 to urlop w piątek, 2026-11-09 to poniedziałek
-      const task = {
-        urgencyTag: 'NORMAL',
-        dueDate: '2026-11-09',
-        importance: 'HIGH'
-      };
+    test('W czwartek zadanie na poniedziałek liczy 1 dzień rob., jeśli w piątek jest urlop', () => {
       const events = [{ dateISO: '2026-11-06', type: 'VACATION', isAllDay: true }];
-      const result = computeEffectiveUrgency(task, '2026-11-05', events);
-      assert.equal(result.daysLeft, 1, 'Przy urlopie w piątek do poniedziałku zostaje 1 dzień roboczy');
-      assert.equal(result.level, 'ASAP');
-      assert.equal(result.weight, 4);
-      assert.equal(result.boostedByDate, true);
+      const d = deadline({ dueDate: '2026-11-09' }, '2026-11-05', events);
+      assert.equal(d.daysLeft, 1);
+      assert.equal(d.tone, 'critical');
     });
 
-    test('W piątek zadanie na wtorek ma status HIGH (2 dni robocze)', () => {
-      // 2026-11-06 (piątek) -> 2026-11-10 (wtorek) = 2 dni robocze
-      const task = {
-        urgencyTag: 'LAST',
-        dueDate: '2026-11-10',
-        importance: 'NORMAL'
-      };
-      const result = computeEffectiveUrgency(task, '2026-11-06');
-      assert.equal(result.daysLeft, 2);
-      assert.equal(result.level, 'HIGH');
-      assert.equal(result.weight, 3);
+    test('W piątek zadanie na wtorek: 2 dni robocze (bursztynowe)', () => {
+      const d = deadline({ dueDate: '2026-11-10' }, '2026-11-06');
+      assert.equal(d.daysLeft, 2);
+      assert.equal(d.tone, 'soon');
+      assert.equal(d.bucket, 'D2_3');
     });
 
-    test('Zadanie ASAP z odległym terminem zachowuje wagę 4 (ASAP bez podbicia)', () => {
-      const task = {
-        urgencyTag: 'ASAP',
-        dueDate: '2026-12-01',
-        importance: 'NORMAL'
-      };
-      const result = computeEffectiveUrgency(task, '2026-11-06');
-      assert.equal(result.level, 'ASAP');
-      assert.equal(result.weight, 4);
-      assert.equal(result.boostedByDate, false);
-      assert.equal(result.isUrgentForMatrix, true);
-      assert.equal(result.isImportantForMatrix, false);
+    test('Odległy termin jest szary, a bez terminu nie ma odliczania', () => {
+      assert.equal(deadline({ dueDate: '2026-12-01' }, '2026-11-06').tone, 'later');
+      assert.equal(deadline({ dueDate: null }, '2026-11-06').tone, 'none');
+      assert.equal(deadline({ dueDate: null }, '2026-11-06').bucket, 'NONE');
     });
 
-    test('Zadanie po terminie (ujemne dni) automatycznie otrzymuje ASAP (waga 4)', () => {
-      const task = {
-        urgencyTag: 'NORMAL',
-        dueDate: '2026-11-05',
-        importance: 'LOW'
-      };
-      const result = computeEffectiveUrgency(task, '2026-11-06');
-      assert.equal(result.level, 'ASAP');
-      assert.equal(result.weight, 4);
-      assert.equal(result.boostedByDate, true);
-      assert.ok(result.daysLeft < 0);
+    test('Zadanie po terminie: liczba dni roboczych po terminie', () => {
+      const d = deadline({ dueDate: '2026-11-04' }, '2026-11-06');
+      assert.equal(d.tone, 'overdue');
+      assert.equal(d.bucket, 'OVERDUE');
+      assert.equal(d.text, 'po terminie 2 dni rob.');
     });
 
-    test('Zadanie bez terminu polega wyłącznie na tagu tekstowym', () => {
-      const task = {
-        urgencyTag: 'HIGH',
-        dueDate: null,
-        importance: 'NORMAL'
-      };
-      const result = computeEffectiveUrgency(task, '2026-11-06');
-      assert.equal(result.level, 'HIGH');
-      assert.equal(result.weight, 3);
-      assert.equal(result.boostedByDate, false);
-      assert.equal(result.isUrgentForMatrix, true);
+    test('Dziś i jutro', () => {
+      assert.equal(deadline({ dueDate: '2026-11-06' }, '2026-11-06').text, 'dziś');
+      assert.equal(deadline({ dueDate: '2026-11-05' }, '2026-11-04').text, 'jutro');
+    });
+
+    test('Zadanie ukończone nie ma odliczania', () => {
+      assert.equal(deadline({ dueDate: '2026-11-04', status: 'DONE' }, '2026-11-06').tone, 'closed');
     });
   });
 
@@ -669,10 +660,8 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(content.includes('function restoreDroppedTask('), 'Brak funkcji restoreDroppedTask');
       assert.ok(content.includes('function dropTaskFromModal('), 'Brak funkcji dropTaskFromModal');
       assert.ok(content.includes('id="tmDropBtn"'), 'Brak przycisku tmDropBtn w taskModal');
-      assert.ok(content.includes('Status: Po terminie ⚠️'), 'Brak opcji filtra Po terminie w tabeli');
-      assert.ok(content.includes('Status: Porzucone'), 'Brak opcji filtra Porzucone w tabeli');
-      assert.ok(content.includes("value=\"OVERDUE\""), 'Brak wartości OVERDUE w select filtra');
-      assert.ok(content.includes("value=\"DROPPED\""), 'Brak wartości DROPPED w select filtra');
+      assert.ok(content.includes("{ value: 'OVERDUE', label: 'Po terminie' }"), 'Brak filtra terminu „Po terminie” w tabeli');
+      assert.ok(content.includes("{ value: 'DROPPED', label: 'Porzucone' }"), 'Brak filtra statusu „Porzucone” w tabeli');
     });
 
     test('Pływający stoper Always-on-Top / Picture-in-Picture z interaktywnymi krokami milowymi', () => {
@@ -789,7 +778,7 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       // Auto-open i funkcja szybkiego tworzenia
       assert.ok(content.includes('pipAutoOpen: true'), 'Brak domyślnego pipAutoOpen: true w DEFAULT_DB');
       assert.ok(content.includes('toggleTimerPiP(true)'), 'Brak automatycznego wywołania toggleTimerPiP(true)');
-      assert.ok(content.includes('function quickCreateTask('), 'Brak funkcji quickCreateTask w Fokus.html');
+      assert.ok(content.includes('function createTask('), 'Brak wspólnej funkcji createTask w Fokus.html');
 
       // Obsługa korekty czasu bezpośrednio w oknie PiP
       assert.ok(content.includes("pipState.view = 'ADJUST'"), 'Brak przełączania do widoku ADJUST w PiP');

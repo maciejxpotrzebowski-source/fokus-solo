@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fokus — migracja statusów (Pilne/Niepilne + ASAP, Ważne/Nieważne)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body { font-family: 'Inter', -apple-system, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] p-6 sm:p-12 flex flex-col items-center">
+
+  <div class="max-w-2xl w-full bg-white rounded-3xl p-8 sm:p-10 shadow-xl border border-black/[0.05] space-y-6">
+
+    <div class="space-y-1">
+      <div class="flex items-center gap-2">
+        <span class="font-mono text-xl font-bold text-emerald-600">&gt;</span>
+        <h1 class="text-2xl font-bold tracking-tight">Migracja statusów zadań</h1>
+        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700">narzędzie tymczasowe</span>
+      </div>
+      <p class="text-xs text-zinc-500 leading-relaxed">
+        Przerabia bazę <code class="font-mono text-[11px] bg-zinc-100 px-1 py-0.5 rounded">fokus-db.json</code> ze starej skali
+        (pilność ASAP / Wysoka / Standard / Last, ważność Krytyczne / Ważne / Standardowe / Niskie) na nową:
+        <strong>Pilne / Niepilne + przycisk ASAP</strong> oraz <strong>Ważne / Nieważne</strong>.
+        Kwadrant macierzy każdego zadania pozostaje taki sam. Historia zmian (Dupochron) nie jest modyfikowana.
+        Plik jest przetwarzany wyłącznie lokalnie w tej przeglądarce.
+      </p>
+    </div>
+
+    <div class="bg-[#F5F5F7] rounded-2xl p-4 text-xs text-zinc-600 space-y-1.5">
+      <div class="font-semibold text-zinc-800">Mapowanie wartości</div>
+      <div class="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-[11px]">
+        <span>Pilność ASAP</span><span>→ Pilne + ASAP</span>
+        <span>Pilność HIGH (Wysoka)</span><span>→ Pilne</span>
+        <span>Pilność NORMAL (Standard)</span><span>→ Niepilne</span>
+        <span>Pilność LAST</span><span>→ Niepilne</span>
+        <span>Ważność CRITICAL / HIGH</span><span>→ Ważne</span>
+        <span>Ważność NORMAL / LOW</span><span>→ Nieważne</span>
+      </div>
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-3">
+      <button id="openWithPickerBtn" type="button"
+        class="flex-1 px-4 py-3 rounded-2xl text-xs font-semibold bg-[#1D1D1F] text-white hover:opacity-90 transition">
+        📂 Otwórz fokus-db.json (z możliwością zapisu w miejscu)
+      </button>
+      <button type="button" onclick="document.getElementById('fileInput').click()"
+        class="flex-1 px-4 py-3 rounded-2xl text-xs font-medium bg-[#F5F5F7] text-zinc-700 hover:bg-zinc-200 transition">
+        Wybierz plik (tylko pobranie wyniku)
+      </button>
+      <input type="file" id="fileInput" accept=".json,application/json" class="hidden" />
+    </div>
+
+    <div id="dropZone" class="border-2 border-dashed border-zinc-200 rounded-2xl p-6 text-center text-[11px] text-zinc-400">
+      …albo przeciągnij tutaj plik <span class="font-mono text-emerald-600">fokus-db.json</span>
+    </div>
+
+    <div id="errorBox" class="hidden p-3 rounded-2xl bg-rose-500/10 text-rose-700 text-xs"></div>
+
+    <div id="reportBox" class="hidden space-y-4 pt-2 border-t border-black/5">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-semibold text-zinc-700">Raport migracji: <span id="fileNameLabel" class="font-mono"></span></span>
+        <span id="statusBadge" class="font-mono font-semibold"></span>
+      </div>
+
+      <div class="bg-[#F5F5F7] rounded-2xl p-4 space-y-1.5 text-xs font-mono text-zinc-600" id="statsBox"></div>
+
+      <div id="changedBox" class="space-y-2"></div>
+      <div id="deadlineBox" class="space-y-2"></div>
+
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button id="saveInPlaceBtn" type="button"
+          class="hidden flex-1 px-4 py-3 rounded-2xl text-xs font-semibold bg-emerald-500 text-white hover:opacity-90 transition">
+          💾 Zapisz w tym samym pliku (najpierw pobierze kopię oryginału)
+        </button>
+        <button id="downloadBtn" type="button"
+          class="flex-1 px-4 py-3 rounded-2xl text-xs font-semibold bg-[#1D1D1F] text-white hover:opacity-90 transition">
+          ⬇ Pobierz przekonwertowany plik
+        </button>
+      </div>
+      <p class="text-[11px] text-zinc-400 leading-relaxed">
+        Po pobraniu: zachowaj stary plik jako kopię, a nowy umieść w folderze aplikacji pod nazwą
+        <span class="font-mono">fokus-db.json</span>. Aplikacja i tak rozpoznaje stare wartości przy wczytaniu, więc migracja jest bezpieczna także wtedy, gdy któryś plik (np. kopia zapasowa) zostanie w starym formacie.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // ===== Mapowanie (to samo co LEGACY_*_MAP w Fokus.html) =====
+    const URGENCY_MAP = { URGENT: 'URGENT', NOT_URGENT: 'NOT_URGENT', ASAP: 'URGENT', HIGH: 'URGENT', NORMAL: 'NOT_URGENT', STANDARD: 'NOT_URGENT', LAST: 'NOT_URGENT' };
+    const IMPORTANCE_MAP = { IMPORTANT: 'IMPORTANT', NOT_IMPORTANT: 'NOT_IMPORTANT', CRITICAL: 'IMPORTANT', HIGH: 'IMPORTANT', NORMAL: 'NOT_IMPORTANT', LOW: 'NOT_IMPORTANT' };
+    const LABEL = { URGENT: 'Pilne', NOT_URGENT: 'Niepilne', IMPORTANT: 'Ważne', NOT_IMPORTANT: 'Nieważne' };
+    const MIGRATION_ID = 'v5-eisenhower-2x2-asap';
+
+    let original = null;      // tekst oryginalnego pliku
+    let migrated = null;      // obiekt po migracji
+    let fileHandle = null;    // uchwyt File System Access (zapis w miejscu)
+    let sourceName = 'fokus-db.json';
+
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+    // Przybliżona liczba dni roboczych (bez weekendów) — tylko do wskazania zadań, które dawniej „podbijał” termin
+    function businessDaysUntil(dueISO) {
+      const [y, m, d] = dueISO.split('-').map(Number);
+      const due = new Date(y, m - 1, d);
+      const now = new Date(); now.setHours(0, 0, 0, 0);
+      if (due <= now) return due < now ? -1 : 0;
+      let n = 0; const cur = new Date(now);
+      while (cur < due) { cur.setDate(cur.getDate() + 1); if (cur.getDay() !== 0 && cur.getDay() !== 6) n++; }
+      return n;
+    }
+
+    function migrateDatabase(db) {
+      const stats = { tasks: 0, changed: 0, asap: 0, urgency: {}, importance: {}, changedTasks: [], deadlineBoosted: [] };
+      (db.tasks || []).forEach(t => {
+        stats.tasks++;
+        const oldU = t.urgencyTag, oldI = t.importance, oldAsap = !!t.isAsap;
+        const newU = URGENCY_MAP[oldU] || 'NOT_URGENT';
+        const newI = IMPORTANCE_MAP[oldI] || 'NOT_IMPORTANT';
+        const newAsap = oldAsap || oldU === 'ASAP';
+        const keyU = `${oldU ?? '(brak)'} → ${LABEL[newU]}${oldU === 'ASAP' ? ' + ASAP' : ''}`;
+        const keyI = `${oldI ?? '(brak)'} → ${LABEL[newI]}`;
+        stats.urgency[keyU] = (stats.urgency[keyU] || 0) + 1;
+        stats.importance[keyI] = (stats.importance[keyI] || 0) + 1;
+        if (newAsap) stats.asap++;
+
+        // Zadania, które w starym systemie były „pilne” tylko dzięki bliskiemu terminowi
+        const active = t.status !== 'DONE' && t.status !== 'DROPPED';
+        if (active && t.dueDate && newU === 'NOT_URGENT' && !newAsap && businessDaysUntil(t.dueDate) <= 3) {
+          stats.deadlineBoosted.push(t);
+        }
+
+        if (oldU !== newU || oldI !== newI || oldAsap !== newAsap || typeof t.isAsap !== 'boolean') {
+          stats.changed++;
+          stats.changedTasks.push({ title: t.title, from: `${oldU ?? '—'} / ${oldI ?? '—'}`, to: `${LABEL[newU]}${newAsap ? ' + ASAP' : ''} / ${LABEL[newI]}` });
+        }
+        t.urgencyTag = newU;
+        t.importance = newI;
+        t.isAsap = newAsap;
+        // auditLog pozostaje bez zmian (append-only) — aplikacja tłumaczy stare wartości przy wyświetlaniu
+      });
+      if (!Array.isArray(db.migrations)) db.migrations = [];
+      if (stats.changed > 0 && !db.migrations.some(m => m.id === MIGRATION_ID)) {
+        db.migrations.push({ id: MIGRATION_ID, at: new Date().toISOString(), changedTasks: stats.changed });
+      }
+      return stats;
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      document.getElementById('reportBox').classList.add('hidden');
+    }
+
+    function processText(text, name) {
+      document.getElementById('errorBox').classList.add('hidden');
+      let parsed;
+      try { parsed = JSON.parse(text); } catch (e) { showError('Plik nie jest poprawnym JSON-em.'); return; }
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.tasks)) {
+        showError('To nie jest baza Fokus (brak tablicy "tasks").');
+        return;
+      }
+      original = text;
+      sourceName = name || 'fokus-db.json';
+      migrated = parsed;
+      const stats = migrateDatabase(migrated);
+      renderReport(stats);
+    }
+
+    function renderReport(stats) {
+      document.getElementById('fileNameLabel').textContent = sourceName;
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = stats.changed === 0 ? 'Baza jest już w nowym formacie' : `Zmieniono ${stats.changed} z ${stats.tasks} zadań`;
+      badge.className = 'font-mono font-semibold ' + (stats.changed === 0 ? 'text-zinc-500' : 'text-emerald-600');
+
+      const rows = [
+        ['Liczba zadań', stats.tasks],
+        ['Zadania zmienione', stats.changed],
+        ['Zadania z oznaczeniem ASAP', stats.asap],
+        ...Object.entries(stats.urgency).map(([k, v]) => ['Pilność: ' + k, v]),
+        ...Object.entries(stats.importance).map(([k, v]) => ['Ważność: ' + k, v])
+      ];
+      document.getElementById('statsBox').innerHTML = rows.map(([k, v]) =>
+        `<div class="flex justify-between gap-4"><span>${esc(k)}</span><strong class="text-zinc-800">${esc(v)}</strong></div>`).join('');
+
+      document.getElementById('changedBox').innerHTML = stats.changedTasks.length ? `
+        <details class="text-xs">
+          <summary class="cursor-pointer font-semibold text-zinc-700">Zmienione zadania (${stats.changedTasks.length})</summary>
+          <div class="mt-2 max-h-64 overflow-y-auto divide-y divide-black/5">
+            ${stats.changedTasks.map(c => `
+              <div class="py-1.5 flex justify-between gap-3">
+                <span class="truncate">${esc(c.title)}</span>
+                <span class="font-mono text-[11px] text-zinc-500 shrink-0">${esc(c.from)} → ${esc(c.to)}</span>
+              </div>`).join('')}
+          </div>
+        </details>` : '';
+
+      document.getElementById('deadlineBox').innerHTML = stats.deadlineBoosted.length ? `
+        <div class="p-3 rounded-2xl bg-amber-500/10 text-amber-800 text-xs space-y-1.5">
+          <div class="font-semibold">Do przejrzenia: ${stats.deadlineBoosted.length} zadań z bliskim terminem jest oznaczonych jako Niepilne</div>
+          <div class="text-[11px]">W starej wersji termin sam podbijał ich pilność. Teraz termin jest tylko odliczaniem — jeśli są pilne, zmień im pilność w aplikacji.</div>
+          <ul class="list-disc pl-5 text-[11px]">
+            ${stats.deadlineBoosted.map(t => `<li>${esc(t.title)} <span class="font-mono">(${esc(t.dueDate)})</span></li>`).join('')}
+          </ul>
+        </div>` : '';
+
+      document.getElementById('saveInPlaceBtn').classList.toggle('hidden', !fileHandle || stats.changed === 0);
+      document.getElementById('reportBox').classList.remove('hidden');
+    }
+
+    function download(text, name) {
+      const blob = new Blob([text], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    document.getElementById('downloadBtn').onclick = () => {
+      if (!migrated) return;
+      download(JSON.stringify(migrated, null, 2), 'fokus-db.json');
+    };
+
+    document.getElementById('saveInPlaceBtn').onclick = async () => {
+      if (!migrated || !fileHandle) return;
+      try {
+        const perm = await fileHandle.requestPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') { showError('Brak zgody na zapis pliku.'); return; }
+        download(original, `fokus-db-przed-migracja-${todayISO()}.json`);
+        const w = await fileHandle.createWritable();
+        await w.write(JSON.stringify(migrated, null, 2));
+        await w.close();
+        const badge = document.getElementById('statusBadge');
+        badge.textContent = '✓ Zapisano w pliku (kopia oryginału pobrana)';
+        badge.className = 'font-mono font-semibold text-emerald-600';
+        document.getElementById('saveInPlaceBtn').classList.add('hidden');
+      } catch (e) {
+        showError('Nie udało się zapisać pliku: ' + (e.message || e.name));
+      }
+    };
+
+    document.getElementById('openWithPickerBtn').onclick = async () => {
+      if (!window.showOpenFilePicker) {
+        document.getElementById('fileInput').click();
+        return;
+      }
+      try {
+        const [h] = await window.showOpenFilePicker({ multiple: false, types: [{ description: 'Baza Fokus', accept: { 'application/json': ['.json'] } }] });
+        fileHandle = h;
+        const file = await h.getFile();
+        processText(await file.text(), file.name);
+      } catch (e) {
+        if (e.name !== 'AbortError') showError('Nie udało się otworzyć pliku: ' + e.message);
+      }
+    };
+
+    document.getElementById('fileInput').onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      fileHandle = null;
+      processText(await file.text(), file.name);
+      e.target.value = '';
+    };
+
+    const dz = document.getElementById('dropZone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('border-emerald-500'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('border-emerald-500'));
+    dz.addEventListener('drop', async e => {
+      e.preventDefault();
+      dz.classList.remove('border-emerald-500');
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      fileHandle = null;
+      processText(await file.text(), file.name);
+    });
+  </script>
+</body>
+</html>

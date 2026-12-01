@@ -7,6 +7,13 @@
 
 ---
 
+## 0. Aktualizacja (grudzień 2026): nowa skala pilności i ważności
+
+* **Pilność:** `Pilne` / `Niepilne` + osobny przycisk **ASAP** dla zadań nagłych (można go włączyć i wyłączyć w każdym zadaniu; zmiana trafia do Dupochronu i do Raportów).
+* **Ważność:** `Ważne` / `Nieważne`.
+* **Termin nie zmienia już pilności** — na liście „Wszystkie zadania”, w macierzy i w „Czekam na” widać odliczanie w dniach roboczych (szary → bursztynowy ≤3 dni → czerwony dziś/jutro/po terminie).
+* **Migracja bazy:** aplikacja sama rozpoznaje stare wartości przy wczytaniu. Aby przerobić plik jawnie (z raportem zmian i kopią oryginału), otwórz w Chrome **`fokus-migracja-statusow.html`**, wskaż `fokus-db.json` i kliknij „Zapisz w tym samym pliku” albo „Pobierz przekonwertowany plik”. Kwadrant macierzy każdego zadania pozostaje taki sam; historia zmian nie jest modyfikowana. Narzędzie jest tymczasowe — po migracji można je usunąć.
+
 ## 1. Co się zmieniło w wersji 4.4? (Kluczowe zmiany pod produkcję)
 
 ### 1.1. Czysty start bez sztucznych zadań testowych (Clean Slate)

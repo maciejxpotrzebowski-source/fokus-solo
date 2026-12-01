@@ -131,10 +131,10 @@
       "title": "JIPP zadania",
       "requesterPersonId": "per_grzegorz",
       "categoryId": "cat_aec9525dbeac",
-      "urgencyTag": "NORMAL",
+      "urgencyTag": "NOT_URGENT",
       "dueDate": null,
       "originalDueDate": null,
-      "importance": "HIGH",
+      "importance": "IMPORTANT",
       "estimatedMinutes": 25,
       "recurrence": "NONE",
       "recurrenceRule": null,
@@ -194,17 +194,18 @@
           "changeType": "CREATED",
           "reasonComment": "Utworzono zadanie"
         }
-      ]
+      ],
+      "isAsap": false
     },
     {
       "id": "tsk_1",
       "title": "Walidacja wag opakowań w Business Central pod raport PPWR",
       "categoryId": "cat_erp",
       "requesterPersonId": "per_grzegorz",
-      "urgencyTag": "ASAP",
+      "urgencyTag": "URGENT",
       "dueDate": "2026-11-10",
       "originalDueDate": "2026-11-07",
-      "importance": "CRITICAL",
+      "importance": "IMPORTANT",
       "notesAndContext": "Ścieżka robocza: OneDrive / Analizy_ERP / PPWR_Wagi_2026.xlsx\nSprawdzić szczególnie indeksy kartonów klapowych (grupa 400) oraz folii stretch.",
       "milestones": [
         {
@@ -307,17 +308,18 @@
           "reasonComment": "Utworzono zadanie (pierwotny termin: 2026-11-07)"
         }
       ],
-      "recurrenceRule": null
+      "recurrenceRule": null,
+      "isAsap": true
     },
     {
       "id": "tsk_2",
       "title": "Porównanie 4 ofert RFQ na taśmy pakowe (matryca TCO)",
       "categoryId": "cat_rfq",
       "requesterPersonId": "per_tomek",
-      "urgencyTag": "HIGH",
+      "urgencyTag": "URGENT",
       "dueDate": "2026-11-11",
       "originalDueDate": "2026-11-11",
-      "importance": "HIGH",
+      "importance": "IMPORTANT",
       "notesAndContext": "Uwzględnić koszt transportu DDP oraz rabat wolumenowy powyżej 20 palet.",
       "milestones": [
         {
@@ -349,17 +351,18 @@
           "changeType": "CREATED",
           "reasonComment": "Utworzono zadanie"
         }
-      ]
+      ],
+      "isAsap": false
     },
     {
       "id": "tsk_3",
       "title": "Raport miesięczny Spend Analysis i odchyleń cenowych",
       "categoryId": "cat_raporty",
       "requesterPersonId": "per_grzegorz",
-      "urgencyTag": "NORMAL",
+      "urgencyTag": "NOT_URGENT",
       "dueDate": "2026-11-13",
       "originalDueDate": "2026-11-13",
-      "importance": "HIGH",
+      "importance": "IMPORTANT",
       "notesAndContext": "Standardowa procedura zamknięcia miesiąca zakupowego.",
       "milestones": [
         {
@@ -391,17 +394,18 @@
           "changeType": "CREATED",
           "reasonComment": "Zadanie cykliczne (Miesięczne SOP)"
         }
-      ]
+      ],
+      "isAsap": false
     },
     {
       "id": "tsk_4",
       "title": "Weryfikacja poprawności kodów CN dla importu folii",
       "categoryId": "cat_ppwr",
       "requesterPersonId": "per_ola",
-      "urgencyTag": "HIGH",
+      "urgencyTag": "URGENT",
       "dueDate": "2026-11-12",
       "originalDueDate": "2026-11-12",
-      "importance": "NORMAL",
+      "importance": "NOT_IMPORTANT",
       "notesAndContext": "Potrzebne do zgłoszenia celnego na granicy.",
       "milestones": [
         {
@@ -417,17 +421,18 @@
       "recurrence": "NONE",
       "createdAt": "2026-11-06T12:00:00.000Z",
       "auditLog": [],
-      "recurrenceRule": null
+      "recurrenceRule": null,
+      "isAsap": false
     },
     {
       "id": "tsk_5",
       "title": "Uporządkowanie archiwum cenników archiwalnych 2024",
       "categoryId": "cat_wlasne",
       "requesterPersonId": "per_wlasne",
-      "urgencyTag": "LAST",
+      "urgencyTag": "NOT_URGENT",
       "dueDate": "2026-11-27",
       "originalDueDate": "2026-11-27",
-      "importance": "LOW",
+      "importance": "NOT_IMPORTANT",
       "notesAndContext": "Zadanie porządkowe na spokojniejszy piątek.",
       "milestones": [],
       "status": "TODO",
@@ -436,7 +441,8 @@
       "estimatedMinutes": 40,
       "recurrence": "NONE",
       "createdAt": "2026-11-02T15:00:00.000Z",
-      "auditLog": []
+      "auditLog": [],
+      "isAsap": false
     },
     {
       "id": "tsk_wait_1",
@@ -451,10 +457,10 @@
         "reason": "Oczekiwanie na potwierdzenie wolumenów kwartalnych z produkcji",
         "sinceISO": "2026-11-06T10:00:00.000Z"
       },
-      "urgencyTag": "HIGH",
+      "urgencyTag": "URGENT",
       "dueDate": "2026-11-13",
       "originalDueDate": "2026-11-10",
-      "importance": "HIGH",
+      "importance": "IMPORTANT",
       "notesAndContext": "Gdy Ola przyśle wolumeny, przeliczyć wariant z dostawą bezpośrednią.",
       "milestones": [
         {
@@ -496,17 +502,18 @@
           "reasonComment": "Oczekiwanie na potwierdzenie wolumenów kwartalnych z produkcji"
         }
       ],
-      "completedAt": "2026-11-12T19:02:36.857Z"
+      "completedAt": "2026-11-12T19:02:36.857Z",
+      "isAsap": false
     },
     {
       "id": "tsk_done_1",
       "title": "Zestawienie wolumenów drewna i papieru pod raport EUDR",
       "categoryId": "cat_ppwr",
       "requesterPersonId": "per_grzegorz",
-      "urgencyTag": "ASAP",
+      "urgencyTag": "URGENT",
       "dueDate": "2026-11-09",
       "originalDueDate": "2026-11-09",
-      "importance": "CRITICAL",
+      "importance": "IMPORTANT",
       "notesAndContext": "Wysłane na zarząd i zaakceptowane.",
       "milestones": [
         {
@@ -527,7 +534,8 @@
       "recurrence": "NONE",
       "createdAt": "2026-11-07T07:45:00.000Z",
       "completedAt": "2026-11-08T15:30:00.000Z",
-      "auditLog": []
+      "auditLog": [],
+      "isAsap": true
     }
   ],
   "timeLogs": [
@@ -665,6 +673,13 @@
       "durationMinutes": 72,
       "entryType": "POMODORO",
       "note": "Pilny raport EUDR dla Grzegorza"
+    }
+  ],
+  "migrations": [
+    {
+      "id": "v5-eisenhower-2x2-asap",
+      "at": "2026-12-01T21:24:04.886Z",
+      "changedTasks": 8
     }
   ]
 }

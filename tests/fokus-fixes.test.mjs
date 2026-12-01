@@ -7,7 +7,7 @@ import { loadFokus, htmlPath } from './load-fokus.mjs';
 const html = fs.readFileSync(htmlPath, 'utf-8');
 
 function makeTask(extra = {}) {
-  return { id: 'tsk_t', title: 'T', urgencyTag: 'NORMAL', importance: 'HIGH', dueDate: null, originalDueDate: null, auditLog: [], ...extra };
+  return { id: 'tsk_t', title: 'T', urgencyTag: 'NOT_URGENT', importance: 'IMPORTANT', isAsap: false, dueDate: null, originalDueDate: null, auditLog: [], ...extra };
 }
 
 describe('Dupochron: jedna funkcja zmiany terminu / pilności / ważności', () => {
@@ -15,10 +15,10 @@ describe('Dupochron: jedna funkcja zmiany terminu / pilności / ważności', () 
     const { applyTaskPriorityChanges } = loadFokus({ today: '2026-12-01' });
     const t = makeTask();
     // tak jak w oknie Dupochronu: puste pole daty => null
-    const n = applyTaskPriorityChanges(t, { dueDate: null, urgencyTag: 'ASAP', importance: 'HIGH' }, {});
+    const n = applyTaskPriorityChanges(t, { dueDate: null, urgencyTag: 'URGENT', importance: 'IMPORTANT' }, {});
     assert.equal(n, 1);
     assert.equal(t.dueDate, null);
-    assert.equal(t.urgencyTag, 'ASAP');
+    assert.equal(t.urgencyTag, 'URGENT');
     assert.deepEqual(t.auditLog.map(l => l.changeType), ['URGENCY_CHANGED']);
   });
 
@@ -45,7 +45,7 @@ describe('Dupochron: jedna funkcja zmiany terminu / pilności / ważności', () 
   test('Pominięcie powodu zapisuje wpis "bez powodu" bez osoby zlecającej', () => {
     const { applyTaskPriorityChanges } = loadFokus();
     const t = makeTask({ dueDate: '2026-12-01', originalDueDate: '2026-12-01' });
-    applyTaskPriorityChanges(t, { dueDate: '2026-12-03', importance: 'NORMAL' }, { personId: null });
+    applyTaskPriorityChanges(t, { dueDate: '2026-12-03', importance: 'NOT_IMPORTANT' }, { personId: null });
     assert.equal(t.auditLog.length, 2);
     t.auditLog.forEach(l => {
       assert.equal(l.initiatedByPersonId, null);
@@ -56,14 +56,17 @@ describe('Dupochron: jedna funkcja zmiany terminu / pilności / ważności', () 
   test('Brak zmian = brak wpisów w historii', () => {
     const { applyTaskPriorityChanges } = loadFokus();
     const t = makeTask({ dueDate: '2026-12-01', originalDueDate: '2026-12-01' });
-    assert.equal(applyTaskPriorityChanges(t, { dueDate: '2026-12-01', urgencyTag: 'NORMAL', importance: 'HIGH' }, {}), 0);
+    assert.equal(applyTaskPriorityChanges(t, { dueDate: '2026-12-01', urgencyTag: 'NOT_URGENT', importance: 'IMPORTANT', isAsap: false }, {}), 0);
     assert.equal(t.auditLog.length, 0);
   });
 
-  test('W Fokus.html termin/pilność/ważność zmienia wyłącznie applyTaskPriorityChanges', () => {
-    const assignments = html.match(/\b\w+\.(dueDate|urgencyTag|importance) = /g) || [];
-    // dozwolone tylko 3 przypisania wewnątrz applyTaskPriorityChanges (t.dueDate / t.urgencyTag / t.importance)
-    assert.equal(assignments.length, 3, 'Znaleziono przypisania: ' + assignments.join(', '));
+  test('W Fokus.html termin/pilność/ważność/ASAP zmienia wyłącznie applyTaskPriorityChanges', () => {
+    // poza migracją przy wczytaniu (normalizeTask) jedyne przypisania są w applyTaskPriorityChanges
+    const start = html.indexOf('function normalizeTask(');
+    const end = html.indexOf('function normalizeDatabase(');
+    const withoutMigration = html.slice(0, start) + html.slice(end);
+    const assignments = withoutMigration.match(/\b\w+\.(dueDate|urgencyTag|importance|isAsap) = /g) || [];
+    assert.equal(assignments.length, 4, 'Znaleziono przypisania: ' + assignments.join(', '));
     assert.ok(!html.includes("document.getElementById('dpNewDate').value = t.dueDate || getTodayISO()"), 'Dupochron nie może podstawiać dzisiejszej daty');
     assert.ok(html.includes('pendingDupochronPrefill'), 'Formularz edycji musi kierować zmiany do Dupochronu');
   });
@@ -143,5 +146,277 @@ describe('Pomodoro i usuwanie zadań', () => {
 
   test('Tryb „plik” przypomina o dziennej kopii zapasowej', () => {
     assert.ok(html.includes('function maybeRemindFileModeBackup('));
+  });
+});
+
+describe('Skala v5: Pilne/Niepilne + ASAP, Ważne/Nieważne', () => {
+  test('Migracja przy wczytaniu: stare ASAP → flaga isAsap + Pilne, 4 poziomy → 2', () => {
+    const { normalizeTask } = loadFokus();
+    const t = normalizeTask({ id: 'a', title: 'A', urgencyTag: 'ASAP', importance: 'CRITICAL', auditLog: [] });
+    assert.equal(t.isAsap, true);
+    assert.equal(t.urgencyTag, 'URGENT');
+    assert.equal(t.importance, 'IMPORTANT');
+    const t2 = normalizeTask({ id: 'b', title: 'B', urgencyTag: 'LAST', importance: 'LOW', auditLog: [] });
+    assert.equal(t2.isAsap, false);
+    assert.equal(t2.urgencyTag, 'NOT_URGENT');
+    assert.equal(t2.importance, 'NOT_IMPORTANT');
+  });
+
+  test('Historia zmian zostaje nietknięta — stare wartości są tylko tłumaczone przy wyświetlaniu', () => {
+    const { formatAuditValue } = loadFokus();
+    assert.equal(formatAuditValue({ changeType: 'URGENCY_CHANGED' }, 'HIGH'), 'Pilne (dawniej HIGH)');
+    assert.equal(formatAuditValue({ changeType: 'URGENCY_CHANGED' }, 'NOT_URGENT'), 'Niepilne');
+    assert.equal(formatAuditValue({ changeType: 'IMPORTANCE_CHANGED' }, 'LOW'), 'Nieważne (dawniej LOW)');
+    assert.equal(formatAuditValue({ changeType: 'DUE_DATE_CHANGED' }, '2026-12-01'), '2026-12-01');
+  });
+
+  test('ASAP włączane/wyłączane w istniejącym zadaniu trafia do Dupochronu z osobą zgłaszającą', () => {
+    const { applyTaskPriorityChanges, getAsapMarks } = loadFokus();
+    const t = { id: 't1', title: 'T', urgencyTag: 'NOT_URGENT', importance: 'IMPORTANT', isAsap: false, auditLog: [] };
+    applyTaskPriorityChanges(t, { isAsap: true }, { personId: 'per_grzegorz', reasonComment: 'Pilny telefon' });
+    assert.equal(t.isAsap, true);
+    assert.equal(t.auditLog[0].changeType, 'ASAP_SET');
+    assert.equal(t.auditLog[0].initiatedByPersonId, 'per_grzegorz');
+    const marks = getAsapMarks([t]);
+    assert.equal(marks.length, 1);
+    assert.equal(marks[0].personId, 'per_grzegorz');
+    applyTaskPriorityChanges(t, { isAsap: false }, {});
+    assert.equal(t.isAsap, false);
+    assert.equal(t.auditLog[0].changeType, 'ASAP_CLEARED');
+  });
+
+  test('Zadanie ASAP bez wpisu w historii (np. po migracji) liczy się do raportu od daty utworzenia', () => {
+    const { getAsapMarks } = loadFokus();
+    const marks = getAsapMarks([{ id: 'x', isAsap: true, createdAt: '2026-11-02T08:00:00Z', requesterPersonId: 'per_tomek', auditLog: [] }]);
+    assert.equal(marks.length, 1);
+    assert.equal(marks[0].inferred, true);
+    assert.equal(marks[0].personId, 'per_tomek');
+  });
+});
+
+describe('Wspólne tworzenie zadania (formularz główny i okienko PiP)', () => {
+  function fresh() {
+    const db = { tasks: [], people: [{ id: 'per_a', canonicalName: 'Ala', aliases: ['al'] }], categories: [{ id: 'cat_a', name: 'A' }], timeLogs: [], calendarEvents: [] };
+    return { db, f: loadFokus({ today: '2026-12-01', db }) };
+  }
+
+  test('Brak osoby i kategorii = puste pola (nic nie jest podstawiane)', () => {
+    const { db, f } = fresh();
+    const { task } = f.createTask({ title: 'Bez przypisania' });
+    assert.equal(task.personId, null);
+    assert.equal(task.categoryId, null);
+    assert.equal(f.getPerson(task.personId).canonicalName, 'Bez osoby');
+    assert.equal(f.getCategory(task.categoryId).name, 'Bez kategorii');
+    assert.equal(db.tasks.length, 1);
+  });
+
+  test('Domyślnie zadanie NIE trafia do Mój Dzień, a limit 6 jest pilnowany', () => {
+    const { db, f } = fresh();
+    assert.equal(f.createTask({ title: 'X' }).task.inMyDay, false);
+    for (let i = 0; i < 6; i++) f.createTask({ title: 'D' + i, inMyDay: true });
+    const res = f.createTask({ title: 'Siódme', inMyDay: true });
+    assert.equal(res.limitExceeded, true);
+    assert.equal(res.task.inMyDay, false);
+    assert.equal(db.tasks.filter(t => t.inMyDay).length, 6);
+  });
+
+  test('Zadanie utworzone jako ASAP ma wpis ASAP_SET z osobą zlecającą', () => {
+    const { f } = fresh();
+    const { task } = f.createTask({ title: 'Pożar', personId: 'per_a', isAsap: true, urgencyTag: 'URGENT' });
+    assert.equal(task.isAsap, true);
+    assert.deepEqual([...task.auditLog.map(l => l.changeType)], ['ASAP_SET', 'CREATED']);
+    assert.equal(task.auditLog[0].initiatedByPersonId, 'per_a');
+  });
+
+  test('Cykliczność bez ustawień bierze dzień z daty pierwszego wykonania (nie na sztywno 10. / wtorek)', () => {
+    const { f } = fresh();
+    const weekly = f.createTask({ title: 'W', recurrence: 'WEEKLY', dueDate: '2026-12-04' }).task; // piątek
+    assert.equal(weekly.recurrenceRule.weekday, 5);
+    const monthly = f.createTask({ title: 'M', recurrence: 'MONTHLY', dueDate: '2026-12-17' }).task;
+    assert.equal(monthly.recurrenceRule.day, 17);
+  });
+
+  test('Czekam na: obiekt waitingFor ma zawsze ten sam kształt', () => {
+    const { f } = fresh();
+    const { task } = f.createTask({ title: 'Blok', isWaiting: true, waitingPersonId: 'per_a', waitingFollowUp: '2026-12-05' });
+    assert.equal(task.status, 'WAITING_FOR');
+    assert.deepEqual(Object.keys(task.waitingFor).sort(), ['followUpDate', 'personId', 'reason', 'sinceISO']);
+    assert.equal(task.waitingFor.followUpDate, '2026-12-05');
+  });
+
+  test('Formularz PiP używa wspólnego wyboru osoby (aliasy + dodawanie) i nie zaznacza pierwszej osoby', () => {
+    assert.ok(html.includes('id="pipNtPersonSearch"'), 'Brak wyszukiwarki osoby w PiP');
+    assert.ok(html.includes("renderPersonDropdown(prefix, doc)"), 'PiP nie korzysta ze wspólnego wyboru osoby');
+    assert.ok(!html.includes('id="pipNtPersonId" class'), 'W PiP nie może być listy select z osobą');
+    assert.ok(!html.includes('id="pipWfPersonSelect"'), 'W PiP „Czekam na” nie może być listy select z osobą');
+    assert.ok(html.includes('id="pipNtRecurrenceMonthlyRule"'), 'Brak pełnych ustawień cykliczności w PiP');
+    assert.ok(html.includes('id="pipNtAsapBtn"'), 'Brak przycisku ASAP w PiP');
+  });
+
+  test('Okienko PiP nie zmienia danych bez podłączonej bazy i nie używa confirm()', () => {
+    const start = html.indexOf('function completeActiveTaskFromPiP(');
+    const end = html.indexOf('function renderPiPContent(');
+    const pipActions = html.slice(start, end);
+    assert.ok(pipActions.includes('ensureDbFromPiP()'), 'Akcje PiP muszą sprawdzać podłączenie bazy');
+    assert.ok(!/\bconfirm\(/.test(pipActions), 'Akcje PiP nie mogą używać confirm()');
+  });
+});
+
+describe('Lista „Wszystkie zadania”: filtry wielokrotnego wyboru i zapisane widoki', () => {
+  const db = {
+    tasks: [
+      { id: 'a', title: 'Raport', status: 'TODO', urgencyTag: 'URGENT', importance: 'IMPORTANT', isAsap: true, dueDate: '2026-11-30', personId: 'per_a', categoryId: 'cat_a' },
+      { id: 'b', title: 'Analiza', status: 'TODO', urgencyTag: 'NOT_URGENT', importance: 'NOT_IMPORTANT', dueDate: '2026-12-02', personId: null, categoryId: null },
+      { id: 'c', title: 'Stare', status: 'DONE', urgencyTag: 'NOT_URGENT', importance: 'IMPORTANT', dueDate: null, personId: 'per_a', categoryId: 'cat_a' }
+    ],
+    people: [{ id: 'per_a', canonicalName: 'Ala', aliases: [] }], categories: [{ id: 'cat_a', name: 'A' }], timeLogs: [], calendarEvents: []
+  };
+  const f = loadFokus({ today: '2026-12-01', db });
+  const ids = (state) => f.filterAllTasks(db.tasks, { search: '', filters: { ...f.ALL_TASKS_EMPTY_FILTERS(), ...state } }, '2026-12-01').map(t => t.id);
+
+  test('Kilka wartości w jednym filtrze działa jak LUB', () => {
+    assert.deepEqual(ids({ status: ['TODO', 'DONE'] }), ['a', 'b', 'c']);
+    assert.deepEqual(ids({ urgency: ['ASAP', 'NOT_URGENT'] }), ['a', 'b', 'c']);
+  });
+
+  test('Filtry „Bez osoby” i „Bez kategorii”', () => {
+    assert.deepEqual(ids({ personIds: [''] }), ['b']);
+    assert.deepEqual(ids({ categoryIds: [''] }), ['b']);
+  });
+
+  test('Filtr terminu po odliczaniu dni roboczych', () => {
+    assert.deepEqual(ids({ deadline: ['OVERDUE'] }), ['a']);
+    assert.deepEqual(ids({ deadline: ['D0_1'] }), ['b']);
+    assert.deepEqual(ids({ deadline: ['NONE'] }), ['c']);
+  });
+
+  test('Zapisane widoki są przechowywane w pliku bazy i mają bezpieczną wartość domyślną', () => {
+    const { normalizeDatabase } = loadFokus();
+    assert.equal(JSON.stringify(normalizeDatabase({ tasks: [] }).savedTaskViews), '[]');
+    assert.ok(html.includes('function confirmSaveTaskView('));
+    assert.ok(html.includes('function applyTaskView('));
+  });
+});
+
+describe('Kalendarz: pełne kwadranse', () => {
+  const { snapTimeToQuarter, snapMinutesToQuarter } = loadFokus();
+
+  test('Godziny są zaokrąglane do najbliższego kwadransa', () => {
+    assert.equal(snapTimeToQuarter('09:07'), '09:00');
+    assert.equal(snapTimeToQuarter('09:08'), '09:15');
+    assert.equal(snapTimeToQuarter('10:53'), '11:00');
+    assert.equal(snapTimeToQuarter('23:59'), '23:45');
+    assert.equal(snapTimeToQuarter(''), '');
+  });
+
+  test('Czas trwania jest wielokrotnością 15 min (min. 15)', () => {
+    assert.equal(snapMinutesToQuarter(5), 15);
+    assert.equal(snapMinutesToQuarter(50), 45);
+    assert.equal(snapMinutesToQuarter(53), 60);
+    assert.equal(snapMinutesToQuarter('90'), 90);
+  });
+
+  test('Pole godziny wygląda jak dawniej (--:--), a lista ma wyłącznie kwadranse: 00 na górze, 45 na dole', () => {
+    assert.ok(!html.includes('type="time"'), 'Natywny wybór czasu pokazuje bieżące minuty — nie może go być');
+    assert.ok(html.includes('id="cemStartTime" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="--:--"'));
+    assert.ok(html.includes('id="cemEndTime" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="--:--"'));
+    const f = loadFokus();
+    assert.deepEqual([...f.CEM_TIME_OPTIONS.minutes], ['00', '15', '30', '45']);
+    assert.equal(f.CEM_TIME_OPTIONS.hours[0], '00');
+    assert.equal(f.CEM_TIME_OPTIONS.hours[23], '23');
+  });
+
+  test('Wpisana ręcznie godzina jest zaokrąglana do kwadransa', () => {
+    const { parseTypedTime } = loadFokus();
+    assert.equal(parseTypedTime('12:17'), '12:15');
+    assert.equal(parseTypedTime('930'), '09:30');
+    assert.equal(parseTypedTime('9'), '09:00');
+    assert.equal(parseTypedTime('22.49'), '22:45');
+    assert.equal(parseTypedTime('25:00'), '');
+    assert.equal(parseTypedTime('abc'), '');
+  });
+
+  test('Czas trwania ma krok 15 min', () => {
+    assert.ok(html.includes('id="cemDurationMinutes" type="number" min="15" max="480" step="15"'));
+  });
+});
+
+describe('Narzędzie migracji statusów (release/fokus-migracja-statusow.html)', () => {
+  const toolPath = new URL('../release/fokus-migracja-statusow.html', import.meta.url);
+  const tool = fs.readFileSync(toolPath, 'utf-8');
+
+  test('Mapowanie w narzędziu jest identyczne z mapowaniem w aplikacji', () => {
+    const f = loadFokus();
+    for (const [old, expected] of Object.entries({ ASAP: 'URGENT', HIGH: 'URGENT', NORMAL: 'NOT_URGENT', LAST: 'NOT_URGENT' })) {
+      assert.ok(tool.includes(`${old}: '${expected}'`), `Narzędzie: ${old} → ${expected}`);
+      assert.equal(f.normalizeUrgencyTag(old), expected);
+    }
+    for (const [old, expected] of Object.entries({ CRITICAL: 'IMPORTANT', HIGH: 'IMPORTANT', NORMAL: 'NOT_IMPORTANT', LOW: 'NOT_IMPORTANT' })) {
+      assert.ok(tool.includes(`${old}: '${expected}'`), `Narzędzie: ${old} → ${expected}`);
+      assert.equal(f.normalizeImportance(old), expected);
+    }
+  });
+
+  test('Narzędzie nie modyfikuje historii zmian (auditLog)', () => {
+    assert.ok(!/auditLog\s*=/.test(tool), 'Narzędzie nie może nadpisywać auditLog');
+  });
+
+  test('Baza demo jest już w nowym formacie', () => {
+    const demo = JSON.parse(fs.readFileSync(new URL('../release/fokus-db-demo.json', import.meta.url), 'utf-8'));
+    demo.tasks.forEach(t => {
+      assert.ok(['URGENT', 'NOT_URGENT'].includes(t.urgencyTag), t.title);
+      assert.ok(['IMPORTANT', 'NOT_IMPORTANT'].includes(t.importance), t.title);
+      assert.equal(typeof t.isAsap, 'boolean');
+    });
+  });
+});
+
+describe('Wykonane kroki milowe: ustawienie wyświetlania', () => {
+  const { arrangeMilestonesForDisplay, normalizeDatabase } = loadFokus();
+  const steps = [
+    { id: 'm1', title: 'zadanie 1', isDone: true },
+    { id: 'm2', title: 'zadanie 2', isDone: true },
+    { id: 'm3', title: 'zadanie 3', isDone: false },
+    { id: 'm4', title: 'zadanie 4', isDone: true }
+  ];
+  const ids = list => [...list].map(m => m.id);
+
+  test('Zwiń na dole: do zrobienia na górze, wykonane w zwiniętej grupie (w oryginalnej kolejności)', () => {
+    const r = arrangeMilestonesForDisplay(steps, 'COLLAPSE', new Set());
+    assert.deepEqual(ids(r.visible), ['m3']);
+    assert.deepEqual(ids(r.doneGroup), ['m1', 'm2', 'm4']);
+    assert.equal(r.nextId, 'm3');
+  });
+
+  test('Przenieś na koniec: wykonane pod krokami do zrobienia', () => {
+    const r = arrangeMilestonesForDisplay(steps, 'END', new Set());
+    assert.deepEqual(ids(r.visible), ['m3', 'm1', 'm2', 'm4']);
+    assert.equal(r.doneGroup.length, 0);
+  });
+
+  test('Bez zmian: kolejność oryginalna', () => {
+    assert.deepEqual(ids(arrangeMilestonesForDisplay(steps, 'KEEP', new Set()).visible), ['m1', 'm2', 'm3', 'm4']);
+  });
+
+  test('Świeżo odhaczony krok zostaje chwilę na swoim miejscu', () => {
+    const r = arrangeMilestonesForDisplay(steps, 'COLLAPSE', new Set(['m2']));
+    assert.deepEqual(ids(r.visible), ['m2', 'm3']);
+    assert.deepEqual(ids(r.doneGroup), ['m1', 'm4']);
+  });
+
+  test('Odznaczony krok wraca na swoją pozycję (dane nie są przestawiane)', () => {
+    const unchecked = steps.map(m => m.id === 'm2' ? { ...m, isDone: false } : m);
+    const r = arrangeMilestonesForDisplay(unchecked, 'COLLAPSE', new Set());
+    assert.deepEqual(ids(r.visible), ['m2', 'm3']);
+    assert.equal(r.nextId, 'm2');
+    assert.deepEqual(ids(steps), ['m1', 'm2', 'm3', 'm4']);
+  });
+
+  test('Domyślne ustawienie to „Zwiń na dole”, a w Ustawieniach są 3 opcje', () => {
+    assert.equal(normalizeDatabase({ tasks: [] }).completedStepsMode, 'COLLAPSE');
+    assert.equal(normalizeDatabase({ tasks: [], completedStepsMode: 'XYZ' }).completedStepsMode, 'COLLAPSE');
+    for (const v of ['COLLAPSE', 'END', 'KEEP']) {
+      assert.ok(html.includes(`name="settingsStepsMode" value="${v}"`), `Brak opcji ${v} w Ustawieniach`);
+    }
   });
 });
