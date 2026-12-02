@@ -2,7 +2,7 @@
 
 [![Testy Jednostkowe](https://img.shields.io/badge/Testy-123%2F123%20Pass-emerald)](./tests/)
 [![Wersja](https://img.shields.io/badge/Wersja-4.2--bento--solo-blue)](./release/INSTRUKCJA_WDROZENIA.md)
-[![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./AGENTS.md)
+[![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./CLAUDE.md)
 
 Minimalistyczny, analityczny system zarządzania zadaniami, czasem skupienia, historią zmian priorytetów („Dupochron”) oraz zasobami kalendarza w stylistyce Apple Soft Bento.
 
@@ -27,7 +27,7 @@ Fokus/
 │
 ├── scripts/build-css.mjs           # Kompilacja stylów Tailwind wbudowanych w Fokus.html (npm run build:css)
 ├── tailwind.config.cjs             # Konfiguracja kompilacji stylów
-├── AGENTS.md                       # 📜 KONSTYTUCJA PROJEKTU dla asystentów AI w Antigravity
+├── CLAUDE.md                       # 📜 Profil i konstytucja projektu dla Claude Code
 ├── package.json                    # Konfiguracja środowiska testowego Node.js
 └── .gitignore                      # Ochrona przed commitowaniem danych użytkownika (fokus-db.json)
 ```

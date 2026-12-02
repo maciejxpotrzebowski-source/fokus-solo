@@ -1,9 +1,71 @@
-# KONSTYTUCJA PROJEKTU „FOKUS SOLO” — Dobre Praktyki Programistyczne, Organizacyjne i Strażnicy Metodyk
+# FOKUS SOLO — instrukcje projektu dla Claude Code
 
-> **Wskazówka dla środowiska Antigravity:**  
-> Możesz zapisać ten plik w głównym katalogu repozytorium jako `AGENTS.md`, `CLAUDE.md` lub `.cursorrules`. Dzięki temu asystent AI w Antigravity przy każdym kolejnym zadaniu programistycznym będzie automatycznie przestrzegał poniższych reguł architektonicznych, wizualnych i metodycznych.
+Ten plik ładuje się automatycznie w każdej sesji Claude Code. Najpierw krótki profil projektu, potem „konstytucja” — zasady metodyk, wyglądu i danych, które obowiązują przy każdej zmianie.
+
+## Profil projektu
+
+Sekcja dla agentów (konsultant, implementer, verifier). Aktualizuj ją przy zmianie stosu lub komend.
+Repozytorium jest publiczne: nie wpisuj tu sekretów, danych osobowych ani opisów podatności.
+
+### Cel projektu
+
+Jednoosobowa aplikacja do planowania pracy analityka (Ivy Lee, Eisenhower, ALPEN, stoper z Overtime, historia zmian „Dupochron”). Działa lokalnie w Chrome/Edge, bez serwera i bez internetu; dane w pliku `fokus-db.json` użytkownika.
+
+### Stos
+
+| Element | Wartość | Źródło |
+| --- | --- | --- |
+| Język | JavaScript (ES modules) w jednym pliku HTML | `release/Fokus.html`, `package.json` |
+| Framework | brak; style Tailwind v3.4.17 skompilowane i wbudowane w HTML | `scripts/build-css.mjs`, `tailwind.config.cjs` |
+| Menedżer pakietów | npm, bez zależności i bez lockfile (Tailwind przez `npx --yes`) | `package.json` |
+| Baza danych / usługi | plik `fokus-db.json` przez File System Access API (Chrome/Edge) | §3.3 poniżej |
+| Node.js | 20 lub nowszy — tylko do testów i budowania stylów; sama aplikacja go nie potrzebuje | `node:test`, `scripts/build-css.mjs` |
+
+### Komendy
+
+| Cel | Komenda | Źródło |
+| --- | --- | --- |
+| Instalacja zależności | brak (projekt nie ma zależności) | `package.json` |
+| Testy | `npm test` (`node --test tests/*.test.mjs`) | `package.json` |
+| Lint | brak | — |
+| Formatowanie | brak | — |
+| Budowanie | `npm run build:css` — po każdej zmianie klas Tailwind (internet potrzebny tylko w tym kroku) | `package.json` |
+| Uruchomienie lokalne | `python3 -m http.server 8765 --bind 127.0.0.1 --directory release` albo dwuklik `release/Fokus.html` | `.claude/launch.json`, `README.md` |
+| Skaner sekretów | brak | — |
+
+### Struktura
+
+- `release/Fokus.html` – cała aplikacja (kod, widoki, wbudowane style między `/* FOKUS-TAILWIND:START/END */`)
+- `release/fokus-db-demo.json` – baza demonstracyjna (fikcyjne dane, używana w testach)
+- `release/fokus-migracja-statusow.html` – tymczasowy konwerter starych statusów; do usunięcia, gdy Maciek przekonwertuje bazę na drugim komputerze
+- `release/INSTRUKCJA_WDROZENIA.md` – changelog i instrukcja wdrożenia
+- `scripts/` + `tailwind.config.cjs` – kompilacja stylów
+- Testy: `tests/*.test.mjs` (`node:test`); `tests/load-fokus.mjs` wczytuje prawdziwe funkcje z `release/Fokus.html` przez `vm` — nie kopiujemy logiki do testów
+- Prywatna baza użytkownika (`fokus-db.json`) **nie jest** w repozytorium (`.gitignore`)
+
+### Konwencje
+
+- Commity: Conventional Commits po polsku (`feat:`, `fix:`, `chore:`, `docs:`), temat bez polskich znaków
+- Gałąź bazowa: `main`; gałęzie zadań `typ/opis-kebab` lub `zadanie/RRRR-MM-DD-opis`
+- Język komentarzy, dokumentacji i UI: polski; identyfikatory po angielsku
+- Przy poprawkach działania nie zmieniamy wyglądu, chyba że Maciek o to prosi
+- Rozbieżności kodu z zasadami poniżej zgłaszamy Maćkowi, zamiast poprawiać je na własną rękę
+
+### Obszary wrażliwe
+
+- Warstwa zapisu bazy (`saveDatabase`, `writeDbNow`, podłączanie pliku) — ryzyko utraty lub nadpisania danych użytkownika.
+- Migracje schematu (`normalizeTask`, `normalizeDatabase`) — muszą być w pełni wstecznie zgodne.
+- Historia zmian (`auditLog`, `originalDueDate`) — tylko dopisywanie.
+- Dane osobiste — nigdy nie commitujemy prawdziwej bazy użytkownika; w repozytorium tylko dane demo.
+
+### Praca z agentami
+
+- Zadania: `.workflow/` (zasady w `.workflow/README.md`).
+- Konsultacja: `claude --agent konsultant`. Wykonanie: `claude --model sonnet` i `/wykonaj <specyfikacja>`.
 
 ---
+
+# Konstytucja projektu
 
 ## 1. Strażnicy Metodyk Zarządzania Zadaniami (Czego NIE WOLNO psuć przy rozbudowie)
 
@@ -49,7 +111,7 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność w
 
 ## 2. Strażnicy Design Systemu „Soft Bento (Apple UI)”
 
-Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funkcja lub modal dodawany w Antigravity musi przestrzegać 8 reguł wizualnych:
+Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funkcja lub modal musi przestrzegać 8 reguł wizualnych:
 
 1. **Zero Pasków Bocznych (No Sidebars):** Nawigacja odbywa się wyłącznie za pomocą wyśrodkowanego przełącznika pigułkowego (`Segmented Control`) w górnym pasku — 6 zakładek: `Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Czekam na`, `Raporty`. Narzędzia rzadziej używane (`Słowniki`, `Instrukcja`, ustawienia) są w menu pod ikoną ⚙️. Nie dodajemy lewego menu ani wysuwanych szuflad bocznych (Drawerów).
 2. **Geometria Kart Bento:** Wszystkie główne kontenery używają klasy `.bento-card` (`border-radius: 24px`, `padding: 28px`, brak grubych ramek, miękki rozproszony cień). Odstęp między kartami w siatce wynosi zawsze `gap-6` (`24px`).
@@ -121,7 +183,7 @@ Projekt posiada kompletny pakiet 123 testów wbudowany w `node:test` (uruchamian
 
 ---
 
-## 6. Checklista dla Asystenta AI w Antigravity przed każdym Commitem
+## 6. Checklista przed każdym commitem
 
 Przed zatwierdzeniem jakiejkolwiek zmiany w kodzie upewnij się, że:
 - [ ] Uruchomiłeś `npm test` (lub `node --test tests/*.test.mjs`) i **wszystkie testy zakończyły się wynikiem zielonym (100% pass)**.
