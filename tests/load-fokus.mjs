@@ -19,9 +19,9 @@ const FUNCTIONS = [
   'normalizeReportPeriod', 'getIsoWeekNumber', 'getReportPeriodRange', 'shiftReportAnchorISO',
   'toLocalDateISO', 'normalizeTask', 'normalizeDatabase', 'taskHasHistory',
   'timeToMinutes', 'minutesToTime', 'parseIcsDateTime', 'parseIcsDuration', 'mapIcsRrule', 'parseIcsEvents',
-  'computeEstimateAccuracy', 'getAllTaskViews', 'getDefaultTaskView', 'suggestBreakMinutes', 'getFollowUpInfo', 'getDueFollowUps', 'getDayPlanSuggestions', 'icon'
+  'computeEstimateAccuracy', 'getAllTaskViews', 'getDefaultTaskView', 'suggestBreakMinutes', 'canAddToMyDay', 'getAlpenLevel', 'computeSessionMinutes', 'findPeopleMatches', 'getFollowUpInfo', 'getDueFollowUps', 'getDayPlanSuggestions', 'icon'
 ];
-const CONSTS = ['ICON_PATHS', 'CEM_TIME_OPTIONS', 'ALL_TASKS_EMPTY_FILTERS', 'DEFAULT_TASK_VIEW_ID', 'BUILTIN_TASK_VIEWS', 'URGENCY_LABEL', 'LEGACY_URGENCY_MAP', 'LEGACY_IMPORTANCE_MAP', 'PL_MONTHS', 'PL_MONTHS_SHORT', 'PL_WEEKDAYS', 'DEFAULT_DB'];
+const CONSTS = ['MY_DAY_LIMIT', 'ICON_PATHS', 'CEM_TIME_OPTIONS', 'ALL_TASKS_EMPTY_FILTERS', 'DEFAULT_TASK_VIEW_ID', 'BUILTIN_TASK_VIEWS', 'URGENCY_LABEL', 'LEGACY_URGENCY_MAP', 'LEGACY_IMPORTANCE_MAP', 'PL_MONTHS', 'PL_MONTHS_SHORT', 'PL_WEEKDAYS', 'DEFAULT_DB'];
 
 function matchBlock(src, openIdx) {
   // openIdx wskazuje na '{' — zwraca indeks pasującego '}'
