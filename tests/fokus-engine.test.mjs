@@ -102,57 +102,36 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
   // 2. STRAŻNIK 1.1: REGUŁA IVY LEE (MAKSYMALNIE 6 ZADAŃ W MÓJ DZIEŃ)
   // =========================================================================
   describe('2. Reguła Ivy Lee (Maksymalnie 6 zadań w Mój Dzień)', () => {
-    function toggleTaskMyDay(tasks, targetTaskId) {
-      const activeMyDay = tasks.filter(t => t.status !== 'DONE' && t.status !== 'WAITING_FOR' && (t.inMyDay || t.isMyDay));
-      const target = tasks.find(t => t.id === targetTaskId);
-      if (!target) return { success: false, reason: 'NOT_FOUND' };
+    // Prawdziwe funkcje z release/Fokus.html (MY_DAY_LIMIT, canAddToMyDay, getMyDayTasks)
+    const activeTask = (i) => ({ id: `tsk_${i}`, status: 'TODO', inMyDay: true, isMyDay: true });
 
-      const currentlyInMyDay = target.inMyDay || target.isMyDay;
-      if (!currentlyInMyDay) {
-        if (activeMyDay.length >= 6) {
-          return { success: false, reason: 'IVY_LEE_LIMIT_REACHED' };
-        }
-        target.inMyDay = true;
-        target.isMyDay = true;
-        target.myDayOrder = activeMyDay.length + 1;
-        return { success: true, added: true };
-      } else {
-        target.inMyDay = false;
-        target.isMyDay = false;
-        target.myDayOrder = null;
-        return { success: true, removed: true };
-      }
-    }
-
-    test('Pozwala dodać do 6 zadań na listę Mój Dzień', () => {
-      const tasks = Array.from({ length: 5 }, (_, i) => ({
-        id: `tsk_${i}`,
-        status: 'TODO',
-        inMyDay: true,
-        isMyDay: true
-      }));
-      const newTask = { id: 'tsk_6th', status: 'TODO', inMyDay: false, isMyDay: false };
-      tasks.push(newTask);
-
-      const res = toggleTaskMyDay(tasks, 'tsk_6th');
-      assert.equal(res.success, true);
-      assert.equal(newTask.inMyDay, true);
+    test('Limit Mój Dzień wynosi 6 (stała z aplikacji)', () => {
+      assert.equal(loadFokus().MY_DAY_LIMIT, 6);
     });
 
-    test('Blokuje dodanie 7. zadania z błędem IVY_LEE_LIMIT_REACHED', () => {
-      const tasks = Array.from({ length: 6 }, (_, i) => ({
-        id: `tsk_${i}`,
-        status: 'TODO',
-        inMyDay: true,
-        isMyDay: true
-      }));
-      const extraTask = { id: 'tsk_7th', status: 'TODO', inMyDay: false, isMyDay: false };
-      tasks.push(extraTask);
+    test('Pozwala dodać do 6 zadań na listę Mój Dzień', () => {
+      const { canAddToMyDay, getMyDayTasks } = loadFokus({ db: { tasks: Array.from({ length: 5 }, (_, i) => activeTask(i)) } });
+      assert.equal(canAddToMyDay(5), true);
+      assert.equal(canAddToMyDay(getMyDayTasks().length), true);
+    });
 
-      const res = toggleTaskMyDay(tasks, 'tsk_7th');
-      assert.equal(res.success, false);
-      assert.equal(res.reason, 'IVY_LEE_LIMIT_REACHED');
-      assert.equal(extraTask.inMyDay, false);
+    test('Blokuje dodanie 7. zadania (6 aktywnych = limit osiągnięty)', () => {
+      const tasks = Array.from({ length: 6 }, (_, i) => activeTask(i));
+      const { canAddToMyDay, getMyDayTasks } = loadFokus({ db: { tasks } });
+      assert.equal(getMyDayTasks().length, 6);
+      assert.equal(canAddToMyDay(6), false);
+      assert.equal(canAddToMyDay(getMyDayTasks().length), false);
+    });
+
+    test('Zadania DONE i WAITING_FOR nie liczą się do limitu', () => {
+      const tasks = [
+        ...Array.from({ length: 5 }, (_, i) => activeTask(i)),
+        { ...activeTask(10), status: 'DONE' },
+        { ...activeTask(11), status: 'WAITING_FOR' }
+      ];
+      const { canAddToMyDay, getMyDayTasks } = loadFokus({ db: { tasks } });
+      assert.equal(getMyDayTasks().length, 5);
+      assert.equal(canAddToMyDay(getMyDayTasks().length), true);
     });
   });
 
@@ -160,46 +139,45 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
   // 3. STRAŻNIK 1.2: METODA ALPEN (BUDŻET CZASU 5H / 300 MIN)
   // =========================================================================
   describe('3. Metoda ALPEN (Budżet 300 min z progami kolorystycznymi)', () => {
-    function calculateAlpenStatus(estimatedMinutesArray) {
-      const total = estimatedMinutesArray.reduce((acc, m) => acc + (parseInt(m, 10) || 0), 0);
-      const pct = Math.min(100, Math.round((total / 300) * 100));
-      let colorClass = 'neutral';
-      if (total > 300) colorClass = 'alarm-rose';
-      else if (total > 240) colorClass = 'warning-amber';
-      return { total, pct, colorClass };
-    }
+    // Prawdziwe funkcje z release/Fokus.html (getAlpenLevel, getDailyCapacity)
+    const { getAlpenLevel } = loadFokus();
 
     test('Budżet <= 240 min zwraca kolor neutralny', () => {
-      const res = calculateAlpenStatus([60, 45, 90]);
-      assert.equal(res.total, 195);
-      assert.equal(res.colorClass, 'neutral');
+      assert.equal(getAlpenLevel(195), 'NEUTRAL');
     });
 
     test('Budżet 241-300 min zwraca kolor ostrzegawczy bursztynowy (amber)', () => {
-      const res = calculateAlpenStatus([60, 60, 60, 90]);
-      assert.equal(res.total, 270);
-      assert.equal(res.colorClass, 'warning-amber');
+      assert.equal(getAlpenLevel(270), 'WARNING');
     });
 
     test('Budżet > 300 min zwraca kolor alarmowy czerwony (rose)', () => {
-      const res = calculateAlpenStatus([90, 90, 90, 45]);
-      assert.equal(res.total, 315);
-      assert.equal(res.colorClass, 'alarm-rose');
+      assert.equal(getAlpenLevel(315), 'ALARM');
+    });
+
+    test('Granice progów ALPEN: 240, 241, 300, 301', () => {
+      assert.equal(getAlpenLevel(240), 'NEUTRAL');
+      assert.equal(getAlpenLevel(241), 'WARNING');
+      assert.equal(getAlpenLevel(300), 'WARNING');
+      assert.equal(getAlpenLevel(301), 'ALARM');
     });
 
     test('Spotkania z Kalendarza zmniejszają dostępny budżet skupienia (focusCapacity)', () => {
-      const baseBudget = 300;
-      const meetings = [{ durationMinutes: 60 }, { durationMinutes: 45 }];
-      const meetingMin = meetings.reduce((sum, m) => sum + m.durationMinutes, 0);
-      const focusCapacity = Math.max(0, baseBudget - meetingMin);
-      assert.equal(meetingMin, 105);
-      assert.equal(focusCapacity, 195);
+      const calendarEvents = [
+        { id: 'cal_1', type: 'MEETING', dateISO: '2026-11-06', durationMinutes: 60 },
+        { id: 'cal_2', type: 'MEETING', dateISO: '2026-11-06', durationMinutes: 45 }
+      ];
+      const { getDailyCapacity } = loadFokus({ today: '2026-11-06', db: { calendarEvents } });
+      const cap = getDailyCapacity('2026-11-06');
+      assert.equal(cap.meetingMinutes, 105);
+      assert.equal(cap.focusCapacity, 195);
     });
 
     test('Urlop lub dzień wolny zeruje budżet skupienia danego dnia do 0h', () => {
-      const isDayOff = true;
-      const focusCapacity = isDayOff ? 0 : 300;
-      assert.equal(focusCapacity, 0);
+      const calendarEvents = [{ id: 'cal_v', type: 'VACATION', isAllDay: true, dateISO: '2026-11-06' }];
+      const { getDailyCapacity } = loadFokus({ today: '2026-11-06', db: { calendarEvents } });
+      const cap = getDailyCapacity('2026-11-06');
+      assert.equal(cap.isDayOff, true);
+      assert.equal(cap.focusCapacity, 0);
     });
   });
 
@@ -207,31 +185,18 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
   // 4. STRAŻNIK 1.5: STOPER POMODORO Z TRYBEM OVERTIME
   // =========================================================================
   describe('4. Stoper Pomodoro z Trybem Overtime', () => {
-    function finalizePomodoroSession(plannedMin, remainingSec, overtimeSec, isOvertime) {
-      const elapsedPlannedSec = (plannedMin * 60) - remainingSec;
-      const elapsedPlannedMin = Math.max(1, Math.round(elapsedPlannedSec / 60));
-      const overtimeMin = Math.round(overtimeSec / 60);
-      const totalMin = isOvertime ? (plannedMin + overtimeMin) : elapsedPlannedMin;
-      return {
-        plannedMinutes: plannedMin,
-        overtimeMinutes: overtimeMin,
-        totalMinutes: totalMin,
-        durationMinutes: totalMin,
-        isOvertime
-      };
-    }
+    const { computeSessionMinutes } = loadFokus();
 
     test('Sesja z 7 min nadgodzin zapisuje pełne 32 minuty (25 + 7)', () => {
-      const session = finalizePomodoroSession(25, 0, 420, true);
-      assert.equal(session.totalMinutes, 32);
-      assert.equal(session.overtimeMinutes, 7);
-      assert.equal(session.plannedMinutes, 25);
+      const r = computeSessionMinutes(25, 0, 420, true);
+      assert.equal(r.overtimeMin, 7);
+      assert.equal(r.totalMin, 32);
     });
 
     test('Sesja przerwana przed czasem (np. 15 z 25 min) zapisuje czas rzeczywisty', () => {
-      const session = finalizePomodoroSession(25, 10 * 60, 0, false);
-      assert.equal(session.totalMinutes, 15);
-      assert.equal(session.overtimeMinutes, 0);
+      const r = computeSessionMinutes(25, 10 * 60, 0, false);
+      assert.equal(r.overtimeMin, 0);
+      assert.equal(r.totalMin, 15);
     });
   });
 
@@ -263,25 +228,17 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       { id: 'per_tomek', canonicalName: 'Tomek', roleOrDept: 'Zakupy Opakowań', aliases: ['tk', 'tomasz', 'opakowania'] }
     ];
 
-    function searchPeople(query) {
-      const q = query.toLowerCase().trim();
-      return people.filter(p => {
-        const inName = p.canonicalName.toLowerCase().includes(q);
-        const inRole = (p.roleOrDept || '').toLowerCase().includes(q);
-        const inAliases = (p.aliases || []).some(a => a.toLowerCase().includes(q));
-        return inName || inRole || inAliases;
-      });
-    }
+    const { findPeopleMatches } = loadFokus({ db: { people, tasks: [], categories: [], timeLogs: [], calendarEvents: [] } });
 
     test('Wpisanie aliasu "szef" zwraca rekord Grzegorza', () => {
-      const res = searchPeople('szef');
+      const res = findPeopleMatches('szef');
       assert.equal(res.length, 1);
       assert.equal(res[0].id, 'per_grzegorz');
       assert.equal(res[0].canonicalName, 'Grzegorz');
     });
 
     test('Wpisanie aliasu "tk" zwraca rekord Tomka', () => {
-      const res = searchPeople('tk');
+      const res = findPeopleMatches('tk');
       assert.equal(res.length, 1);
       assert.equal(res[0].id, 'per_tomek');
     });
