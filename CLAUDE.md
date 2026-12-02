@@ -75,7 +75,7 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Opiera się na konse
 * **Status:** limit 6 i plan dnia — heurystyka (Ivy Lee, anegdota historyczna; oryginalnie listę pisano wieczorem na następny dzień), liczba 6 to decyzja Maćka. „Eat That Frog” — heurystyka z literatury poradnikowej. Jedno skupienie — inspirowane badaniami nad osadem uwagi, które dotyczą przełączania się między niedokończonymi zadaniami; zwijanie wierszy to przeniesienie tej idei na interfejs.
 * **Zasada:** Lista `Mój Dzień` może zawierać **maksymalnie 6 aktywnych zadań** jednocześnie (`myDayTasks.length <= 6`).
 * **Zakaz:** Nigdy nie znoś limitu 6 zadań na widoku `Mój Dzień`. Aby dodać 7. zadanie na dzisiaj, użytkownik musi najpierw ukończyć, odłożyć lub przełączyć w stan `WAITING_FOR` jedno z obecnych zadań.
-* **Zasada Jednego Skupienia:** W Kafelku `01 · Teraz robię` wyświetlane jest w pełnym rozwinięciu **wyłącznie jedno zadanie** (domyślnie pozycja `#1 — Dzisiejsza Żaba`). Pozostałe zadania w Kafelku `02` są zwinięte do pojedynczego wiersza, aby nie wywoływać zjawiska *Attention Residue* (osadu uwagi).
+* **Zasada Jednego Skupienia:** W Kafelku `01 · Teraz robię` wyświetlane jest w pełnym rozwinięciu **wyłącznie jedno zadanie** (domyślnie pozycja `#1 — Dzisiejsza Żaba`). Pozostałe zadania w Kafelku `02` są zwinięte do pojedynczego wiersza, aby ograniczyć przełączanie uwagi między zadaniami.
 
 ### 1.2. Metoda ALPEN (Budżet Czasu 60/40)
 * **Status:** heurystyka. Budżet 300 min to decyzja Maćka (okrągły punkt odniesienia), a nie wynik badań ani dokładne wyliczenie 60% z 8 h.
