@@ -48,7 +48,7 @@ Szczegółowy opis nowości w wersji 4.2 oraz instrukcję bezpiecznej aktualizac
 
 ## 🧠 6 Filarów Metodycznych FOKUS SOLO
 
-1. **Reguła Ivy Lee (Maksymalnie 6 zadań w Mój Dzień):** Ograniczenie liczby zadań do 6 eliminuje zjawisko *Attention Residue* i zmusza do selekcji najważniejszych celów.
+1. **Reguła Ivy Lee (Maksymalnie 6 zadań w Mój Dzień):** Ograniczenie liczby zadań do 6 zmusza do selekcji najważniejszych celów.
 2. **Eat That Frog (Dzisiejsza Żaba):** W Kafelku 01 prezentowane jest w pełnym skupieniu wyłącznie zadanie #1 — najważniejsza i najtrudniejsza analiza dnia.
 3. **Metoda ALPEN 60/40 & Kalendarz Zasobów:** System rezerwuje 300 minut (5 godzin) na zadania, zostawiając 40% dnia na spotkania i nieprzewidziane zakłócenia. Spotkania dodane w zakładce **Kalendarz** automatycznie pomniejszają dostępny budżet skupienia.
 4. **Macierz Eisenhowera (Pilne/Niepilne × Ważne/Nieważne) + ASAP:** kwadrant wynika tylko z dwóch osi; przycisk **ASAP** oznacza zadania nagłe. Termin nie zmienia pilności — pokazuje odliczanie w dniach roboczych (bez weekendów, świąt i urlopów).
