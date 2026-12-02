@@ -1,20 +1,84 @@
-# KONSTYTUCJA PROJEKTU „FOKUS SOLO” — Dobre Praktyki Programistyczne, Organizacyjne i Strażnicy Metodyk
+# FOKUS SOLO — instrukcje projektu dla Claude Code
 
-> **Wskazówka dla środowiska Antigravity:**  
-> Możesz zapisać ten plik w głównym katalogu repozytorium jako `AGENTS.md`, `CLAUDE.md` lub `.cursorrules`. Dzięki temu asystent AI w Antigravity przy każdym kolejnym zadaniu programistycznym będzie automatycznie przestrzegał poniższych reguł architektonicznych, wizualnych i metodycznych.
+Ten plik ładuje się automatycznie w każdej sesji Claude Code. Najpierw krótki profil projektu, potem „konstytucja” — zasady metodyk, wyglądu i danych, które obowiązują przy każdej zmianie.
+
+## Profil projektu
+
+Sekcja dla agentów (konsultant, implementer, verifier). Aktualizuj ją przy zmianie stosu lub komend.
+Repozytorium jest publiczne: nie wpisuj tu sekretów, danych osobowych ani opisów podatności.
+
+### Cel projektu
+
+Jednoosobowa aplikacja do planowania pracy analityka (Ivy Lee, Eisenhower, ALPEN, stoper z Overtime, historia zmian „Dupochron”). Działa lokalnie w Chrome/Edge, bez serwera i bez internetu; dane w pliku `fokus-db.json` użytkownika.
+
+### Stos
+
+| Element | Wartość | Źródło |
+| --- | --- | --- |
+| Język | JavaScript (ES modules) w jednym pliku HTML | `release/Fokus.html`, `package.json` |
+| Framework | brak; style Tailwind v3.4.17 skompilowane i wbudowane w HTML | `scripts/build-css.mjs`, `tailwind.config.cjs` |
+| Menedżer pakietów | npm, bez zależności i bez lockfile (Tailwind przez `npx --yes`) | `package.json` |
+| Baza danych / usługi | plik `fokus-db.json` przez File System Access API (Chrome/Edge) | §3.3 poniżej |
+| Node.js | 20 lub nowszy — tylko do testów i budowania stylów; sama aplikacja go nie potrzebuje | `node:test`, `scripts/build-css.mjs` |
+
+### Komendy
+
+| Cel | Komenda | Źródło |
+| --- | --- | --- |
+| Instalacja zależności | brak (projekt nie ma zależności) | `package.json` |
+| Testy | `npm test` (`node --test tests/*.test.mjs`) | `package.json` |
+| Lint | brak | — |
+| Formatowanie | brak | — |
+| Budowanie | `npm run build:css` — po każdej zmianie klas Tailwind (internet potrzebny tylko w tym kroku) | `package.json` |
+| Uruchomienie lokalne | `python3 -m http.server 8765 --bind 127.0.0.1 --directory release` albo dwuklik `release/Fokus.html` | `.claude/launch.json`, `README.md` |
+| Skaner sekretów | brak | — |
+
+### Struktura
+
+- `release/Fokus.html` – cała aplikacja (kod, widoki, wbudowane style między `/* FOKUS-TAILWIND:START/END */`)
+- `release/fokus-db-demo.json` – baza demonstracyjna (fikcyjne dane, używana w testach)
+- `release/fokus-migracja-statusow.html` – tymczasowy konwerter starych statusów; do usunięcia, gdy Maciek przekonwertuje bazę na drugim komputerze
+- `release/INSTRUKCJA_WDROZENIA.md` – changelog i instrukcja wdrożenia
+- `scripts/` + `tailwind.config.cjs` – kompilacja stylów
+- Testy: `tests/*.test.mjs` (`node:test`); `tests/load-fokus.mjs` wczytuje prawdziwe funkcje z `release/Fokus.html` przez `vm` — nie kopiujemy logiki do testów
+- Prywatna baza użytkownika (`fokus-db.json`) **nie jest** w repozytorium (`.gitignore`)
+
+### Konwencje
+
+- Commity: Conventional Commits po polsku (`feat:`, `fix:`, `chore:`, `docs:`), temat bez polskich znaków
+- Gałąź bazowa: `main`; gałęzie zadań `typ/opis-kebab` lub `zadanie/RRRR-MM-DD-opis`
+- Język komentarzy, dokumentacji i UI: polski; identyfikatory po angielsku
+- Przy poprawkach działania nie zmieniamy wyglądu, chyba że Maciek o to prosi
+- Rozbieżności kodu z zasadami poniżej zgłaszamy Maćkowi, zamiast poprawiać je na własną rękę
+
+### Obszary wrażliwe
+
+- Warstwa zapisu bazy (`saveDatabase`, `writeDbNow`, podłączanie pliku) — ryzyko utraty lub nadpisania danych użytkownika.
+- Migracje schematu (`normalizeTask`, `normalizeDatabase`) — muszą być w pełni wstecznie zgodne.
+- Historia zmian (`auditLog`, `originalDueDate`) — tylko dopisywanie.
+- Dane osobiste — nigdy nie commitujemy prawdziwej bazy użytkownika; w repozytorium tylko dane demo.
+
+### Praca z agentami
+
+- Zadania: `.workflow/` (zasady w `.workflow/README.md`).
+- Konsultacja: `claude --agent konsultant`. Wykonanie: `claude --model sonnet` i `/wykonaj <specyfikacja>`.
 
 ---
 
+# Konstytucja projektu
+
 ## 1. Strażnicy Metodyk Zarządzania Zadaniami (Czego NIE WOLNO psuć przy rozbudowie)
 
-System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność wynika z rygorystycznego wdrożenia potwierdzonych naukowo technik produktywności. Podczas dodawania nowych funkcji w przyszłości **bezwzględnie obowiązują następujące ograniczenia**:
+System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Opiera się na konsekwentnym stosowaniu sprawdzonych w praktyce heurystyk produktywności: część ma oparcie w badaniach, część to świadome decyzje Maćka (status przy każdej regule). Reguły obowiązują, bo tak zdecydował właściciel, a zmienia je tylko Maciek. Podczas dodawania nowych funkcji w przyszłości **bezwzględnie obowiązują następujące ograniczenia**:
 
 ### 1.1. Reguła Ivy Lee + „Eat That Frog” (Kafelek 01 i 02)
+* **Status:** limit 6 i plan dnia — heurystyka (Ivy Lee, anegdota historyczna; oryginalnie listę pisano wieczorem na następny dzień), liczba 6 to decyzja Maćka. „Eat That Frog” — heurystyka z literatury poradnikowej. Jedno skupienie — inspirowane badaniami nad osadem uwagi, które dotyczą przełączania się między niedokończonymi zadaniami; zwijanie wierszy to przeniesienie tej idei na interfejs.
 * **Zasada:** Lista `Mój Dzień` może zawierać **maksymalnie 6 aktywnych zadań** jednocześnie (`myDayTasks.length <= 6`).
 * **Zakaz:** Nigdy nie znoś limitu 6 zadań na widoku `Mój Dzień`. Aby dodać 7. zadanie na dzisiaj, użytkownik musi najpierw ukończyć, odłożyć lub przełączyć w stan `WAITING_FOR` jedno z obecnych zadań.
 * **Zasada Jednego Skupienia:** W Kafelku `01 · Teraz robię` wyświetlane jest w pełnym rozwinięciu **wyłącznie jedno zadanie** (domyślnie pozycja `#1 — Dzisiejsza Żaba`). Pozostałe zadania w Kafelku `02` są zwinięte do pojedynczego wiersza, aby nie wywoływać zjawiska *Attention Residue* (osadu uwagi).
 
 ### 1.2. Metoda ALPEN (Budżet Czasu 60/40)
+* **Status:** heurystyka. Budżet 300 min to decyzja Maćka (okrągły punkt odniesienia), a nie wynik badań ani dokładne wyliczenie 60% z 8 h.
 * **Zasada:** Człowiek nie jest w stanie pracować analitycznie w pełnym skupieniu przez $8\text{ godzin}$ dziennie. System zakłada maksymalny budżet czystej pracy na poziomie **$300\text{ minut}$ ($5\text{ godzin}$)** dziennie, zostawiając pozostałe $40\%$ dnia na spotkania, maile i nieprzewidziane zakłócenia.
 * **Wymóg w kodzie:** Pasek budżetu dnia w Kafelku `02` zawsze liczy sumę `estimatedMinutes` zadań z listy `Mój Dzień` względem progu $300\text{ min}$:
   * $\le 240\text{ min}$: kolor neutralny (`#1D1D1F` / biały),
@@ -22,6 +86,7 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność w
   * $> 300\text{ min}$: kolor alarmowy czerwony (`rose-500`).
 
 ### 1.3. Macierz Eisenhowera: dwie osie + flaga ASAP (skala v5, od 2026-12)
+* **Status:** heurystyka decyzyjna. Badania pokazują, że ludzie przedkładają zadania pilne nad ważne — to uzasadnia osobną oś ważności, ale nie dowodzi skuteczności samej macierzy.
 * **Zasada:** Każde zadanie ma dwie niezależne, dwuwartościowe osie: **pilność** `urgencyTag: 'URGENT' | 'NOT_URGENT'` (Pilne / Niepilne) i **ważność** `importance: 'IMPORTANT' | 'NOT_IMPORTANT'` (Ważne / Nieważne). Dodatkowo flaga **`isAsap: boolean`** oznacza zadanie nagłe, do zrobienia natychmiast — zadanie ASAP jest zawsze traktowane jako pilne.
 * **Wymóg w kodzie:** Kwadrant wynika **wyłącznie z atrybutów** zadania (czysta funkcja `getTaskPriority(task)`): pilne = `isAsap || urgencyTag === 'URGENT'`, ważne = `importance === 'IMPORTANT'`.
 * **Termin nie zmienia atrybutów.** `dueDate` służy tylko do odliczania w dniach roboczych (`getDeadlineInfo()` — pomija weekendy, polskie święta i urlopy): szary > 3 dni rob., bursztynowy 2–3 dni, czerwony dziś / jutro / po terminie. Odliczanie pokazujemy na liście „Wszystkie zadania” (z sortowaniem i filtrem), w macierzy i w „Czekam na”.
@@ -30,16 +95,19 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność w
 * **Stare wartości** (`ASAP/HIGH/NORMAL/LAST`, `CRITICAL/HIGH/NORMAL/LOW`) są mapowane przy wczytaniu (`normalizeTask`) tak, by kwadrant się nie zmienił; stare ASAP → `isAsap: true` + Pilne. Wpisy historii zachowują stare wartości i są tylko tłumaczone przy wyświetlaniu (`formatAuditValue`). Jednorazowe narzędzie: `release/fokus-migracja-statusow.html`.
 
 ### 1.4. Efekt Goal-Gradient (Płaska Checklista Kroków Milowych)
+* **Status:** efekt goal-gradient ma oparcie w badaniach (przyspieszenie w miarę zbliżania się do celu); zastosowanie do checklisty kroków to analogia, a liczba 3–5 kroków to konwencja.
 * **Zasada:** Rozbicie dużego zadania na 3–5 drobnych kroków milowych z widocznym paskiem postępu ($\%$) przyspiesza realizację zadania.
 * **Zakaz:** **Nigdy nie wprowadzaj zagnieżdżonych podzadań** (podzadań wewnątrz kroków milowych). Checklista ma zawsze dokładnie 1 płaski poziom (`milestones: Array<{ id, title, isDone }>`).
 
 ### 1.5. Stoper Pomodoro z Trybem „Overtime” (Ochrona Stanu Flow)
+* **Status:** heurystyka; dowody na skuteczność Pomodoro i przerw proporcjonalnych są słabe i niejednoznaczne. Overtime i progi przerw to decyzje Maćka.
 * **Zasada:** W pracy analitycznej (Excel, SQL, ERP) przerwanie pracy w momencie wybicia `00:00` niszczy stan głębokiego skupienia i generuje błędy.
 * **Wymóg w kodzie:** Po zejściu licznika do `00:00` aplikacja wydaje pojedynczy, nienatarczywy sygnał dźwiękowy (`Web Audio API`), przełącza flagę `isOvertime = true` i liczy czas w górę (`+00:01`, `+00:02`...) w kolorze zielonym (`emerald-500`), dopóki użytkownik sam nie kliknie `Zakończ i zapisz`. Do bazy zapisywany jest łączny czas (`plannedMinutes + overtimeMinutes`).
 * **Przerwy (Flowtime):** po zapisaniu sesji aplikacja **proponuje** przerwę proporcjonalną do czasu pracy (`suggestBreakMinutes`: <15 min → brak, ≤30 → 5 min, ≤60 → 10 min, więcej → 15 min) z licznikiem w głównym oknie i w PiP. Przerwę zawsze można pominąć; start stopera ją kończy.
 * **Plan dnia (Ivy Lee, rano):** przy pierwszym otwarciu aplikacji w dniu roboczym (`db.lastDayPlanDate`) okno „Plan dnia”: które zadania z Mój Dzień zostają, propozycje (ASAP → pilne i ważne → bliskie terminy), spotkania i budżet ALPEN, wybór żaby, zaległe przypomnienia z „Czekam na”. Limit 6 obowiązuje także tu. W weekendy i święta tylko ręcznie (przycisk „Plan dnia” w kolejce).
 
 ### 1.6. Niemodyfikowalny „Dupochron” (Append-Only Audit Log)
+* **Status:** decyzja Maćka (dowód organizacyjny), nie technika produktywności.
 * **Zasada:** Historia zmian zadania (`auditLog[]`) stanowi dowód organizacyjny pokazujący, dlaczego i na czyją prośbę przesunięto termin realizacji.
 * **Wymóg w kodzie:**
   1. Pole `originalDueDate` jest zapisywane w momencie utworzenia zadania (lub pierwszego nadania daty) i **nigdy nie jest nadpisywane** podczas późniejszych przesunięć terminu `dueDate`.
@@ -49,7 +117,7 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Jego skuteczność w
 
 ## 2. Strażnicy Design Systemu „Soft Bento (Apple UI)”
 
-Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funkcja lub modal dodawany w Antigravity musi przestrzegać 8 reguł wizualnych:
+Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funkcja lub modal musi przestrzegać 8 reguł wizualnych:
 
 1. **Zero Pasków Bocznych (No Sidebars):** Nawigacja odbywa się wyłącznie za pomocą wyśrodkowanego przełącznika pigułkowego (`Segmented Control`) w górnym pasku — 6 zakładek: `Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Czekam na`, `Raporty`. Narzędzia rzadziej używane (`Słowniki`, `Instrukcja`, ustawienia) są w menu pod ikoną ⚙️. Nie dodajemy lewego menu ani wysuwanych szuflad bocznych (Drawerów).
 2. **Geometria Kart Bento:** Wszystkie główne kontenery używają klasy `.bento-card` (`border-radius: 24px`, `padding: 28px`, brak grubych ramek, miękki rozproszony cień). Odstęp między kartami w siatce wynosi zawsze `gap-6` (`24px`).
@@ -121,7 +189,7 @@ Projekt posiada kompletny pakiet 123 testów wbudowany w `node:test` (uruchamian
 
 ---
 
-## 6. Checklista dla Asystenta AI w Antigravity przed każdym Commitem
+## 6. Checklista przed każdym commitem
 
 Przed zatwierdzeniem jakiejkolwiek zmiany w kodzie upewnij się, że:
 - [ ] Uruchomiłeś `npm test` (lub `node --test tests/*.test.mjs`) i **wszystkie testy zakończyły się wynikiem zielonym (100% pass)**.
