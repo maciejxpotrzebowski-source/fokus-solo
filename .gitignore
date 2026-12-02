@@ -2,11 +2,11 @@
 .DS_Store
 Thumbs.db
 
-# User database and backups (Local-First data)
+# User database and backups (Local-First data) — prawdziwa baza nigdy nie trafia do repozytorium
 /fokus-db.json
 fokus-backup-*.json
 *.backup.json
-!release/fokus-db.json
+release/fokus-db.json
 !release/fokus-db-demo.json
 
 # Node dependencies
