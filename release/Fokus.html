@@ -2053,6 +2053,13 @@
       return e.dateISO === targetDateISO;
     }
 
+    // Strażnik 1.2: progi ALPEN — ≤240 neutralny, 241–300 ostrzeżenie, >300 alarm
+    function getAlpenLevel(totalMinutes) {
+      if (totalMinutes > 300) return 'ALARM';
+      if (totalMinutes > 240) return 'WARNING';
+      return 'NEUTRAL';
+    }
+
     function getDailyCapacity(targetDateISO = getTodayISO()) {
       const baseBudget = 300; // 5 godzin czystego skupienia wg ALPEN
       const curYear = parseLocalDate(targetDateISO).getFullYear();
@@ -2648,11 +2655,17 @@
       startPomodoroTimer(targetId);
     }
 
-    function getCurrentTimerMeasurement() {
-      const elapsedPlannedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
+    // Strażnik 1.5: łączny czas sesji = plan + Overtime (albo czas faktycznie przepracowany, min. 1 min)
+    function computeSessionMinutes(plannedMinutes, remainingSeconds, overtimeSeconds, isOvertime) {
+      const elapsedPlannedSec = (plannedMinutes * 60) - remainingSeconds;
       const elapsedPlannedMin = Math.max(1, Math.round(elapsedPlannedSec / 60));
-      const overtimeMin = Math.round(timer.overtimeSeconds / 60);
-      const totalMin = timer.isOvertime ? (timer.plannedMinutes + overtimeMin) : elapsedPlannedMin;
+      const overtimeMin = Math.round(overtimeSeconds / 60);
+      const totalMin = isOvertime ? (plannedMinutes + overtimeMin) : elapsedPlannedMin;
+      return { overtimeMin, totalMin };
+    }
+
+    function getCurrentTimerMeasurement() {
+      const { overtimeMin, totalMin } = computeSessionMinutes(timer.plannedMinutes, timer.remainingSeconds, timer.overtimeSeconds, timer.isOvertime);
       return { overtimeMin, totalMin, startedAtIso: timer.sessionStartedAt || new Date().toISOString() };
     }
 
@@ -2798,10 +2811,7 @@
       updateTimerUI();
       updatePiPWindow();
 
-      const elapsedPlannedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-      const elapsedPlannedMin = Math.max(1, Math.round(elapsedPlannedSec / 60));
-      const overtimeMin = Math.round(timer.overtimeSeconds / 60);
-      const totalMin = timer.isOvertime ? (timer.plannedMinutes + overtimeMin) : elapsedPlannedMin;
+      const { overtimeMin, totalMin } = computeSessionMinutes(timer.plannedMinutes, timer.remainingSeconds, timer.overtimeSeconds, timer.isOvertime);
       const startedAtIso = timer.sessionStartedAt || new Date().toISOString();
 
       openConfirmPomodoroSessionModal({
@@ -2918,10 +2928,7 @@
       timer.running = false;
       const sessionTaskId = timer.taskId;
 
-      const elapsedPlannedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-      const elapsedPlannedMin = Math.max(1, Math.round(elapsedPlannedSec / 60));
-      const overtimeMin = Math.round(timer.overtimeSeconds / 60);
-      const totalMin = timer.isOvertime ? (timer.plannedMinutes + overtimeMin) : elapsedPlannedMin;
+      const { overtimeMin, totalMin } = computeSessionMinutes(timer.plannedMinutes, timer.remainingSeconds, timer.overtimeSeconds, timer.isOvertime);
       const startedAtIso = timer.sessionStartedAt || new Date().toISOString();
 
       // Jeśli sesja trwała dłużej niż planowano o 10 lub więcej minut overtime:
@@ -3457,11 +3464,12 @@
       }
 
       if (pipState.view === 'ADJUST') {
+        const fallbackMinutes = computeSessionMinutes(timer.plannedMinutes, timer.remainingSeconds, timer.overtimeSeconds, timer.isOvertime);
         const info = pipState.adjustInfo || {
           plannedMinutes: timer.plannedMinutes,
-          overtimeMinutes: Math.round(timer.overtimeSeconds / 60),
-          totalMinutes: timer.isOvertime ? (timer.plannedMinutes + Math.round(timer.overtimeSeconds / 60)) : Math.max(1, Math.round(((timer.plannedMinutes * 60) - timer.remainingSeconds) / 60)),
-          currentMinutes: timer.isOvertime ? (timer.plannedMinutes + Math.round(timer.overtimeSeconds / 60)) : Math.max(1, Math.round(((timer.plannedMinutes * 60) - timer.remainingSeconds) / 60)),
+          overtimeMinutes: fallbackMinutes.overtimeMin,
+          totalMinutes: fallbackMinutes.totalMin,
+          currentMinutes: fallbackMinutes.totalMin,
           startedAtIso: timer.sessionStartedAt || new Date().toISOString()
         };
 
@@ -4482,10 +4490,7 @@
       if (pipStateBadge) {
         pipStateBadge.onclick = () => {
           if (timer.isOvertime) {
-            const elapsedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-            const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
-            const otMin = Math.round(timer.overtimeSeconds / 60);
-            const totalMin = timer.isOvertime ? (timer.plannedMinutes + otMin) : elapsedMin;
+            const { overtimeMin: otMin, totalMin } = computeSessionMinutes(timer.plannedMinutes, timer.remainingSeconds, timer.overtimeSeconds, timer.isOvertime);
             pipState.adjustInfo = {
               plannedMinutes: timer.plannedMinutes,
               overtimeMinutes: otMin,
@@ -4512,10 +4517,7 @@
           savePomodoroState();
           updateTimerUI();
 
-          const elapsedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-          const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
-          const otMin = Math.round(timer.overtimeSeconds / 60);
-          const totalMin = timer.isOvertime ? (timer.plannedMinutes + otMin) : elapsedMin;
+          const { overtimeMin: otMin, totalMin } = computeSessionMinutes(timer.plannedMinutes, timer.remainingSeconds, timer.overtimeSeconds, timer.isOvertime);
 
           pipState.adjustInfo = {
             plannedMinutes: timer.plannedMinutes,
@@ -4537,10 +4539,7 @@
           savePomodoroState();
           updateTimerUI();
 
-          const elapsedSec = (timer.plannedMinutes * 60) - timer.remainingSeconds;
-          const elapsedMin = Math.max(1, Math.round(elapsedSec / 60));
-          const otMin = Math.round(timer.overtimeSeconds / 60);
-          const totalMin = timer.isOvertime ? (timer.plannedMinutes + otMin) : elapsedMin;
+          const { overtimeMin: otMin, totalMin } = computeSessionMinutes(timer.plannedMinutes, timer.remainingSeconds, timer.overtimeSeconds, timer.isOvertime);
           const startedAtIso = timer.sessionStartedAt || new Date().toISOString();
 
           if (timer.isOvertime && otMin >= 5) {
@@ -5144,7 +5143,7 @@
       const totalEstMin = myDayTasks.reduce((acc, t) => acc + (parseInt(t.estimatedMinutes, 10) || 0), 0);
       const totalCommitted = totalEstMin + dailyCap.meetingMinutes;
       const alpenPct = dailyCap.baseBudget > 0 ? Math.min(100, Math.round((totalCommitted / dailyCap.baseBudget) * 100)) : 100;
-      const alpenBarColor = totalCommitted > 300 ? 'bg-rose-500' : (totalCommitted > 240 ? 'bg-amber-400' : 'bg-[#1D1D1F] dark:bg-white');
+      const alpenBarColor = ({ ALARM: 'bg-rose-500', WARNING: 'bg-amber-400', NEUTRAL: 'bg-[#1D1D1F] dark:bg-white' })[getAlpenLevel(totalCommitted)];
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full min-h-0 items-stretch fade-in">
@@ -5172,7 +5171,7 @@
               <div class="space-y-1.5 bg-[#F5F5F7] dark:bg-[#2C2C2E]/50 p-3 rounded-2xl shrink-0">
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-zinc-500 dark:text-zinc-400">Budżet dnia (ALPEN 5h)</span>
-                  <span class="font-mono font-medium ${totalCommitted > 300 ? 'text-rose-500' : (totalCommitted > 240 ? 'text-amber-500' : '')}">
+                  <span class="font-mono font-medium ${({ ALARM: 'text-rose-500', WARNING: 'text-amber-500', NEUTRAL: '' })[getAlpenLevel(totalCommitted)]}">
                     ${dailyCap.isDayOff
                       ? `${icon('palm')} ${escapeHtml(dailyCap.dayOffReason)} (0h skupienia)`
                       : `Zadania: ${formatMinutes(totalEstMin)} · Spotkania: ${formatMinutes(dailyCap.meetingMinutes)} (Bufor: ${formatMinutes(Math.max(0, dailyCap.focusCapacity - totalEstMin))})`}
@@ -8539,6 +8538,12 @@
       renderApp();
     }
 
+    // Strażnik 1.1: limit Ivy Lee — maksymalnie 6 aktywnych zadań w Mój Dzień
+    const MY_DAY_LIMIT = 6; // Strażnik 1.1: limit Ivy Lee
+    function canAddToMyDay(currentCount) {
+      return currentCount < MY_DAY_LIMIT;
+    }
+
     function toggleTaskMyDay(taskId) {
       if (!requireDb()) return;
       const t = db.tasks.find(x => x.id === taskId);
@@ -8546,7 +8551,7 @@
       const currentlyInMyDay = t.inMyDay || t.isMyDay;
       if (!currentlyInMyDay) {
         const currentCount = getMyDayTasks().length;
-        if (currentCount >= 6) {
+        if (!canAddToMyDay(currentCount)) {
           showToast('Kolejka Ivy Lee ma już 6 zadań — najpierw ukończ lub odłóż jedno z nich');
           return;
         }
@@ -9041,7 +9046,7 @@
       // Strażnik 1.1: limit Ivy Lee (max 6 zadań w Mój Dzień)
       let inMyDay = !!data.inMyDay && !isWaiting;
       let limitExceeded = false;
-      if (inMyDay && getMyDayTasks().length >= 6) {
+      if (inMyDay && !canAddToMyDay(getMyDayTasks().length)) {
         inMyDay = false;
         limitExceeded = true;
       }
@@ -9633,7 +9638,7 @@
       // Strażnik 1.1: limit Ivy Lee przy dodawaniu istniejącego zadania do Mój Dzień
       let wantInMyDay = inMyDay && !isWaiting;
       const currentMyDay = getMyDayTasks();
-      if (wantInMyDay && !currentMyDay.some(x => x.id === id) && currentMyDay.length >= 6) {
+      if (wantInMyDay && !currentMyDay.some(x => x.id === id) && !canAddToMyDay(currentMyDay.length)) {
         wantInMyDay = false;
         showToast('Kolejka Ivy Lee ma już 6 zadań — zadanie zapisano poza Mój Dzień');
       }
@@ -10607,10 +10612,10 @@
       const el = document.getElementById('dayPlanCounter');
       if (el) {
         el.textContent = `Mój Dzień: ${checked}/6`;
-        el.classList.toggle('text-rose-500', checked > 6);
+        el.classList.toggle('text-rose-500', checked > MY_DAY_LIMIT);
       }
       const btn = document.getElementById('dayPlanApplyBtn');
-      if (btn) btn.disabled = checked > 6;
+      if (btn) btn.disabled = checked > MY_DAY_LIMIT;
     }
 
     function skipDayPlan() {
@@ -10623,7 +10628,7 @@
       if (!requireDb()) return;
       const checks = [...document.querySelectorAll('.dp-plan-check')];
       const chosen = checks.filter(c => c.checked).map(c => c.getAttribute('data-task-id'));
-      if (chosen.length > 6) { showToast('Mój Dzień może mieć najwyżej 6 zadań'); return; }
+      if (chosen.length > MY_DAY_LIMIT) { showToast('Mój Dzień może mieć najwyżej 6 zadań'); return; }
       checks.forEach(c => {
         const t = db.tasks.find(x => x.id === c.getAttribute('data-task-id'));
         if (!t) return;
