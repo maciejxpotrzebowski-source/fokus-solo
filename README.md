@@ -1,6 +1,6 @@
 # FOKUS SOLO (Soft Bento Edition) — Wersja 4.2
 
-[![Testy Jednostkowe](https://img.shields.io/badge/Testy-123%2F123%20Pass-emerald)](./tests/)
+[![Testy Jednostkowe](https://img.shields.io/badge/Testy-126%2F126%20Pass-emerald)](./tests/)
 [![Wersja](https://img.shields.io/badge/Wersja-4.2--bento--solo-blue)](./release/INSTRUKCJA_WDROZENIA.md)
 [![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./CLAUDE.md)
 
@@ -65,4 +65,4 @@ W terminalu w głównym folderze projektu wpisz:
 npm test
 ```
 
-Wynik: **123/123 testów zielonych (100% pass)**.
+Wynik: **126/126 testów zielonych (100% pass)**.
