@@ -36,7 +36,9 @@ Jednoosobowa aplikacja do planowania pracy analityka (Ivy Lee, Eisenhower, ALPEN
 ### Struktura
 
 - `release/Fokus.html` – cała aplikacja (kod, widoki, wbudowane style między `/* FOKUS-TAILWIND:START/END */`)
-- `release/fokus-db-demo.json` – baza demonstracyjna (fikcyjne dane, używana w testach)
+- `release/fokus-db-demo.json` – baza demonstracyjna (fikcyjne dane, używana w testach). Aplikacja zapisuje do niej
+  przy każdej zmianie, więc po uruchomieniu aplikacji lub testów przywracaj ją bez pytania (`git restore release/fokus-db-demo.json`).
+  Do prób na żywo używaj kopii spoza `release/`.
 - `release/fokus-migracja-statusow.html` – tymczasowy konwerter starych statusów; do usunięcia, gdy Maciek przekonwertuje bazę na drugim komputerze
 - `release/INSTRUKCJA_WDROZENIA.md` – changelog i instrukcja wdrożenia
 - `scripts/` + `tailwind.config.cjs` – kompilacja stylów
