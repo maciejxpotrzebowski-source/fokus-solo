@@ -7,6 +7,13 @@
 
 ---
 
+## 0f. Aktualizacja (grudzień 2026): archiwizacja osób
+
+* **Słowniki:** przy osobie przycisk „Archiwizuj” (blokada, gdy ma aktywne zadania; zostaje co najmniej jedna aktywna osoba). Zarchiwizowana osoba znika z wyszukiwarek (formularz i PiP) i z listy, a stare zadania, Historia i Raporty dalej pokazują jej nazwisko.
+* **„Zarchiwizowane (N)”** na dole listy osób, przy każdej „Przywróć” (to samo id).
+* **„Usuń”** tylko dla osoby bez żadnych powiązań (zadania, historia, sesje).
+* **Ta sama nazwa:** dodanie osoby o nazwie lub aliasie zarchiwizowanej pyta „To ta sama osoba…?” (Przywróć / Utwórz nową). Nowe pole `archivedAt` jest opcjonalne, baza bez niego działa bez zmian.
+
 ## 0e. Aktualizacja (grudzień 2026): „Czekam na” w liście zamiast zakładki
 
 * **5 zakładek:** `Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Raporty`. Skróty: 1–5 zakładki, 6 Słowniki, 7 Instrukcja.

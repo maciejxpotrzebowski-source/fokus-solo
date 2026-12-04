@@ -143,6 +143,7 @@ Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funk
 ### 3.1. Kanoniczne Referencje Słownikowe (Zero Duplikatów Tekstowych)
 * W obiektach zadań (`TaskItem`), sesji (`TimeSessionLog`) oraz logów historii (`AuditLogEntry`) **nigdy nie zapisujemy imienia osoby ani nazwy kategorii jako zwykłego tekstu**.
 * Zawsze zapisujemy identyfikator referencyjny: `requesterPersonId`, `waitingForPersonId`, `initiatedByPersonId`, `categoryId`.
+* Osób z historią nie usuwamy ze słownika, tylko archiwizujemy (`archivedAt`) — identyfikator musi zawsze dać się rozwiązać na nazwisko.
 * Wyszukiwarka w formularzach przeszukuje jednocześnie `canonicalName`, `roleOrDept` oraz tablicę `aliases[]`, ale po wyborze wiąże zadanie z unikalnym `id` osoby. Pozwala to w przyszłości zmienić nazwę osoby lub scalić dwa rekordy w jednym miejscu ze skutkiem dla wszystkich historycznych raportów.
 
 ### 3.2. Bezpieczne Migracje Schematu (`Schema Versioning & Fallbacks`)
@@ -177,7 +178,7 @@ Zgodnie z założeniem: **na ten moment aplikacja jest w $100\%$ narzędziem jed
 
 ## 5. Zautomatyzowany Pakiet Testów Jednostkowych i Integralności (`npm test`)
 
-Projekt posiada kompletny pakiet 162 testy wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
+Projekt posiada kompletny pakiet 168 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
 1. **Macierz Eisenhowera i odliczanie terminu:** kwadrant tylko z atrybutów (Pilne/Niepilne + ASAP, Ważne/Nieważne), mapowanie starych wartości bez zmiany kwadrantu, odliczanie w dniach roboczych (piątek → poniedziałek = 1 dzień rob., urlopy i święta pominięte, „po terminie N dni rob.”).
 2. **Limit Ivy Lee:** gwarancja, że na liście `Mój Dzień` nigdy nie znajdzie się więcej niż 6 zadań (aktywnych i „Czekam na”; zarówno przy dodawaniu z macierzy, z modala, jak i przy odblokowywaniu), z wyjątkiem zadań ASAP, które można dodać ponad limit.
 3. **Metoda ALPEN & Kalendarz Zasobów:** progi kolorystyczne sumy estymacji ($\le 240\text{ min}$ neutralny, $241-300\text{ min}$ bursztynowy, $> 300\text{ min}$ czerwony alarm) oraz pomniejszanie dostępnego skupienia przez spotkania i urlopy.
@@ -218,7 +219,7 @@ Przed zatwierdzeniem jakiejkolwiek zmiany w kodzie upewnij się, że:
 Dawne pliki `docs/SPECYFIKACJA_TECHNICZNA.md`, `docs/TESTS.md`, `Fokus_naprawa_polaczenia_z_baza.md` i `Fokus_uwagi_dodatkowe.md` zostały usunięte (są w historii git). Poniżej to, co z nich nadal obowiązuje:
 
 * **Anatomia zadania:** tytuł (konkretny rezultat), dla kogo (`personId`), kategoria (`categoryId`), tag pilności + opcjonalny `dueDate`, ważność, płaska lista kroków + jedno wspólne pole notatek, estymacja minut, cykliczność (`WEEKLY`, `MONTHLY` z regułami dnia, `QUARTERLY`).
-* **Słownik osób:** `canonicalName` + `roleOrDept` + ukryte `aliases[]`; nową osobę można dodać w locie z formularza.
+* **Słownik osób:** `canonicalName` + `roleOrDept` + ukryte `aliases[]`; nową osobę można dodać w locie z formularza. Osoby z historią **archiwizujemy** (opcjonalne `archivedAt`, brak pola = aktywna): znikają z wyszukiwarek i listy, ale `getPerson` dalej zwraca nazwisko, więc stare zadania, Historia i Raporty je pokazują; archiwizację blokują aktywne zadania, można ją cofnąć („Przywróć”). Trwałe usunięcie tylko dla osoby bez żadnych odniesień (zadania, wpisy historii, sesje). Dodanie osoby o nazwie zarchiwizowanej pyta, czy to ta sama osoba.
 * **Dupochron:** wpisy automatyczne (utworzenie, zmiana statusu, kroki, sesje czasu); zmiana terminu, włączenie ASAP oraz przejście w `WAITING_FOR` idą przez mikro-prompt z osobą zlecającą (`initiatedByPersonId`) i powodem (zmiana pilności, ważności i wyłączenie ASAP zapisują się od razu, bez okna, z wpisem w historii); możliwe są ręczne notatki audytowe. Porzucenie zadania = status `DROPPED` z powodem, a nie usunięcie.
 * **Czas:** presety Pomodoro 15/25/45/60/90 + własny; sesja dopisana ręcznie („z palca”) liczy się w raportach tak samo jak sesja ze stopera. Stoper liczy czas ze znaczników `Date.now()` (odporny na usypianie karty), a stan trwającej sesji trzyma w `localStorage`.
 * **Czekam na:** osobna zakładka nie istnieje — sprawy przegląda się w „Wszystkich zadaniach” we wbudowanym widoku „Czekam na” (sortowanie po dacie przypomnienia); pigułka statusu pokazuje datę przypomnienia, a dymek po najechaniu — od kogo i na co; w menu ••• jest „Odblokuj”. Zadanie „Czekam na” oznaczone na dziś zostaje w Mój Dzień (liczy się do limitu 6); odblokowanie zadania spoza Mój Dzień respektuje limit (poza ASAP).
