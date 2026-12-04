@@ -232,6 +232,7 @@
       <input id="fcInput" type="text" class="hidden w-full text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
       <div class="flex items-center justify-end gap-2 pt-1">
         <button type="button" id="fcCancelBtn" onclick="resolveFokusConfirm(false)" class="px-4 py-2 rounded-full text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 transition">Anuluj</button>
+        <button type="button" id="fcExtraBtn" onclick="resolveFokusConfirm('EXTRA')" class="hidden px-4 py-2 rounded-full text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] transition"></button>
         <button type="button" id="fcOkBtn" onclick="resolveFokusConfirm(true)" class="px-5 py-2 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] hover:opacity-90 transition">OK</button>
       </div>
     </div>
@@ -1238,7 +1239,7 @@
     // =========================================================================
     let fokusConfirmResolve = null;
 
-    function fokusDialog({ title, message = '', confirmLabel = 'OK', cancelLabel = 'Anuluj', danger = false, input = null }) {
+    function fokusDialog({ title, message = '', confirmLabel = 'OK', cancelLabel = 'Anuluj', danger = false, input = null, extraLabel = null }) {
       return new Promise(resolve => {
         if (fokusConfirmResolve) fokusConfirmResolve(input ? null : false);
         fokusConfirmResolve = resolve;
@@ -1253,6 +1254,9 @@
         ok.textContent = confirmLabel;
         ok.className = `px-5 py-2 rounded-full text-xs font-semibold transition hover:opacity-90 ${danger ? 'bg-rose-500 text-white' : 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]'}`;
         document.getElementById('fcCancelBtn').textContent = cancelLabel;
+        const extra = document.getElementById('fcExtraBtn');
+        extra.textContent = extraLabel || '';
+        extra.classList.toggle('hidden', !extraLabel);
         openModal('fokusConfirmModal');
         setTimeout(() => { if (input) { inp.focus(); inp.select(); } else ok.focus(); }, 30);
       });
@@ -1260,6 +1264,12 @@
 
     function fokusConfirm(message, opts = {}) {
       return fokusDialog({ title: opts.title || 'Potwierdzenie', message, ...opts });
+    }
+
+    // Trzy odpowiedzi: 'OK' (przycisk główny), 'EXTRA' (przycisk pośredni), 'CANCEL' (Anuluj, Esc)
+    async function fokusChoice(message, opts = {}) {
+      const result = await fokusDialog({ title: opts.title || 'Wybierz', message, ...opts });
+      return result === 'EXTRA' ? 'EXTRA' : (result ? 'OK' : 'CANCEL');
     }
 
     function fokusPrompt(message, defaultValue = '', opts = {}) {
@@ -1272,7 +1282,7 @@
       const inp = document.getElementById('fcInput');
       const isPrompt = inp && inp.dataset.mode === 'prompt';
       closeModal('fokusConfirmModal');
-      if (resolve) resolve(isPrompt ? (ok ? inp.value : null) : !!ok);
+      if (resolve) resolve(isPrompt ? (ok ? inp.value : null) : (ok === 'EXTRA' ? 'EXTRA' : !!ok));
     }
 
     document.addEventListener('keydown', (e) => {
@@ -1686,12 +1696,16 @@
 
     let saveTimer = null;
     let saveChain = Promise.resolve();
+    // true od zmiany danych do udanego zapisu (lub wczytania pliku z dysku w oknie konfliktu)
+    let hasUnsavedChanges = false;
+    let saveRetryPending = false; // trwa jedyne ponowienie po błędzie zapisu
 
     function saveDatabase() {
       if (!isDbWritable()) {
         console.warn('Zapis pominięty – baza nie jest podłączona');
         return false;
       }
+      hasUnsavedChanges = true;
       setSaveIndicator('Zapisywanie…');
       clearTimeout(saveTimer);
       saveTimer = setTimeout(queueFlush, 400); // wiele zmian w krótkim czasie = 1 zapis
@@ -1704,9 +1718,12 @@
       saveChain = saveChain.then(async () => {
         if (!isDbWritable()) return;
         const ok = await writeDbNow();
+        saveRetryPending = false;
+        if (ok) hasUnsavedChanges = false;
         setSaveIndicator(ok && lastSavedAt
           ? 'Zapisano ' + lastSavedAt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
           : 'Błąd zapisu');
+        notifyNotesSaveState(ok);
       });
       return saveChain;
     }
@@ -1731,6 +1748,7 @@
             const overwrite = await fokusConfirm('Plik fokus-db.json na dysku zmienił się od ostatniego wczytania (np. przez synchronizację OneDrive). Nadpisać go wersją z tej karty?', { title: 'Plik bazy zmienił się na dysku', confirmLabel: 'Nadpisz', cancelLabel: 'Wczytaj z dysku', danger: true });
             if (!overwrite) {
               await loadFromCurrentHandle();
+              hasUnsavedChanges = false; // wybrano wersję z dysku — lokalne zmiany świadomie odrzucone
               renderApp();
               return false;
             }
@@ -1771,7 +1789,11 @@
           updateDbStatusUI('NEEDS_PERMISSION');
           openDbFileModal();
         } else {
-          showToast('Błąd zapisu (' + e.name + ') – ponowię przy następnej zmianie');
+          showToast('Błąd zapisu (' + e.name + ') – ponowię za 5 s');
+          // Jedno ponowienie; idzie przez queueFlush (saveChain), więc nigdy równolegle z innym zapisem
+          if (!saveTimer && !saveRetryPending) {
+            saveTimer = setTimeout(() => { saveRetryPending = true; queueFlush(); }, 5000);
+          }
         }
         return false;
       }
@@ -1792,7 +1814,7 @@
     });
 
     window.addEventListener('beforeunload', (e) => {
-      if (saveTimer) { e.preventDefault(); e.returnValue = ''; }
+      if (saveTimer || hasUnsavedChanges) { e.preventDefault(); e.returnValue = ''; }
     });
 
     // =========================================================================
@@ -1823,6 +1845,9 @@
         [`${year}-12-25`]: 'Boże Narodzenie (I dzień)',
         [`${year}-12-26`]: 'Boże Narodzenie (II dzień)'
       };
+
+      // Wigilia jest ustawowo wolna od 2025 r. (Dz.U. 2024 poz. 1965)
+      if (year >= 2025) map[`${year}-12-24`] = 'Wigilia Bożego Narodzenia';
 
       // Meeus/Jones/Butcher algorithm for Easter
       const a = year % 19;
@@ -2298,19 +2323,34 @@
       return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]}`;
     }
 
-    function showToast(msg) {
+    // opts (opcjonalne): { actionLabel, onAction, durationMs } — przycisk akcji w komunikacie (np. „Cofnij”)
+    function showToast(msg, opts = {}) {
       const container = document.getElementById('toastContainer');
       if (!container) return;
       const el = document.createElement('div');
-      el.className = 'px-4 py-2.5 rounded-full bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] text-xs font-semibold shadow-2xl border border-black/10 dark:border-white/20 fade-in pointer-events-auto select-none';
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => {
+      const hasAction = !!(opts && opts.actionLabel && typeof opts.onAction === 'function');
+      el.className = 'px-4 py-2.5 rounded-full bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] text-xs font-semibold shadow-2xl border border-black/10 dark:border-white/20 fade-in pointer-events-auto select-none' + (hasAction ? ' flex items-center gap-3' : '');
+      const label = document.createElement('span');
+      label.textContent = msg;
+      el.appendChild(label);
+      let hideTimer = null;
+      const hide = () => {
+        clearTimeout(hideTimer);
         el.style.opacity = '0';
         el.style.transform = 'translateY(6px)';
         el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
         setTimeout(() => el.remove(), 250);
-      }, 2600);
+      };
+      if (hasAction) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'underline';
+        btn.textContent = opts.actionLabel;
+        btn.onclick = () => { hide(); opts.onAction(); };
+        el.appendChild(btn);
+      }
+      container.appendChild(el);
+      hideTimer = setTimeout(hide, (opts && opts.durationMs) || 2600);
     }
 
     // =========================================================================
@@ -3047,18 +3087,22 @@
       editingMilestoneId: null,
       waitingTask: null,
       notice: null,
-      noticeTimeout: null
+      noticeTimeout: null,
+      noticeAction: null
     };
 
-    function showPiPNotice(text) {
+    // action (opcjonalne): { label, onAction } — przycisk w powiadomieniu (np. „Cofnij”), durationMs — czas widoczności
+    function showPiPNotice(text, action = null, durationMs = 3500) {
       pipState.notice = text;
+      pipState.noticeAction = action;
       if (pipState.noticeTimeout) clearTimeout(pipState.noticeTimeout);
       pipState.noticeTimeout = setTimeout(() => {
         pipState.notice = null;
+        pipState.noticeAction = null;
         if (pipWindow && !pipWindow.closed && pipState.view === 'TIMER') {
           renderPiPContent();
         }
-      }, 3500);
+      }, durationMs);
     }
 
     function setupPiPWindowStyles(targetWin) {
@@ -3329,11 +3373,15 @@
       if (!(await settleTimerBeforeLeavingTask(activeTask, 'Ukończenie zadania'))) return;
 
       const taskTitle = activeTask.title;
-      completeTask(activeTask.id);
+      const done = await completeTask(activeTask.id);
+      if (!done) { pipState.view = 'TIMER'; renderPiPContent(); return; }
       selectNextMyDayTaskAfterPiPAction();
 
       pipState.view = 'TIMER';
-      showPiPNotice(`✓ Ukończono zadanie: ${taskTitle}`);
+      showPiPNotice(`✓ Ukończono zadanie: ${taskTitle}`, {
+        label: 'Cofnij',
+        onAction: () => undoCompleteTask(done.task.id, done.snapshot)
+      }, 6000);
       renderPiPContent();
     }
 
@@ -3346,6 +3394,7 @@
       const nowIso = new Date().toISOString();
       const wf = buildWaitingFor(personId || activeTask.requesterPersonId || activeTask.personId || null, reason || 'Oczekiwanie na informację / odpowiedź', followUpDate, nowIso);
       const blocker = getPerson(wf.personId);
+      const oldStatusLabel = getStatusLabel(activeTask); // przed zmianą statusu
 
       activeTask.status = 'WAITING_FOR';
       activeTask.inMyDay = false;
@@ -3359,7 +3408,7 @@
         timestamp: nowIso,
         changeType: 'STATUS_CHANGED',
         fieldChanged: 'Status',
-        oldValue: 'W toku',
+        oldValue: oldStatusLabel,
         newValue: `Czekam na: ${blocker.canonicalName}`,
         initiatedByPersonId: wf.personId,
         reasonCategory: 'WAITING',
@@ -4245,6 +4294,7 @@
           ${pipState.notice ? `
             <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
               <span>${escapeHtml(pipState.notice)}</span>
+              ${pipState.noticeAction ? `<button type="button" id="pipNoticeActionBtn" class="text-xs font-semibold underline">${escapeHtml(pipState.noticeAction.label)}</button>` : ''}
               <button type="button" id="pipDismissNoticeBtn" class="text-xs opacity-60 hover:opacity-100">✕</button>
             </div>
           ` : ''}
@@ -4586,10 +4636,20 @@
       }
 
       // Powiadomienie toast w PiP
+      const pipNoticeActionBtn = doc.getElementById('pipNoticeActionBtn');
+      if (pipNoticeActionBtn) {
+        pipNoticeActionBtn.onclick = () => {
+          const act = pipState.noticeAction;
+          pipState.notice = null;
+          pipState.noticeAction = null;
+          if (act && typeof act.onAction === 'function') act.onAction();
+        };
+      }
       const pipDismissNoticeBtn = doc.getElementById('pipDismissNoticeBtn');
       if (pipDismissNoticeBtn) {
         pipDismissNoticeBtn.onclick = () => {
           pipState.notice = null;
+          pipState.noticeAction = null;
           renderPiPContent();
         };
       }
@@ -4734,10 +4794,6 @@
         pipTaskNotesInput.oninput = () => {
           if (!ensureDbFromPiP()) return;
           updateTaskNotes(activeTask.id, pipTaskNotesInput.value);
-          const ind = doc.getElementById('pipNotesSavedIndicator');
-          if (ind) {
-            ind.textContent = '✓ Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
-          }
         };
       }
     }
@@ -5982,7 +6038,11 @@
       else if (action === 'WAITING') { renderApp(); openDupochronModal(taskId, 'WAITING_FOR'); }
       else if (action === 'DROP') dropTask(taskId);
       else if (action === 'RESTORE_DROPPED') restoreDroppedTask(taskId);
-      else if (action === 'REOPEN') unblockWaitingTask(taskId, false);
+      else if (action === 'REOPEN') {
+        const rt = db.tasks.find(x => x.id === taskId);
+        if (rt && rt.status === 'DONE') reopenDoneTask(taskId);
+        else unblockWaitingTask(taskId, false);
+      }
       else if (action === 'EDIT') { renderApp(); openTaskModal(taskId); }
       else renderApp();
     }
@@ -8697,9 +8757,25 @@
       if (!t) return;
       t.notesAndContext = text;
       t.contextNotes = text;
-      saveDatabase();
+      if (saveDatabase()) setNotesIndicator('Zapisywanie…');
+    }
+
+    // Wskaźnik w notatkach (okno główne i PiP): „Zapisywanie…” po zmianie, „Zapisano HH:MM” dopiero po udanym zapisie
+    let notesSavePending = false;
+    function setNotesIndicator(text) {
+      notesSavePending = text === 'Zapisywanie…';
       const ind = document.getElementById('notesSavedIndicator');
-      if (ind) ind.textContent = 'Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+      if (ind) ind.textContent = text;
+      if (typeof pipWindow !== 'undefined' && pipWindow && !pipWindow.closed) {
+        const pind = pipWindow.document.getElementById('pipNotesSavedIndicator');
+        if (pind) pind.textContent = text === 'Zapisywanie…' || text === 'Błąd zapisu' ? text : '✓ ' + text;
+      }
+    }
+
+    function notifyNotesSaveState(ok) {
+      if (!notesSavePending) return;
+      if (ok && lastSavedAt) setNotesIndicator('Zapisano ' + lastSavedAt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }));
+      else if (!ok) setNotesIndicator('Błąd zapisu');
     }
 
     function addManualAuditNote(taskId, noteText) {
@@ -8718,29 +8794,84 @@
       renderApp();
     }
 
-    function completeTask(taskId) {
-      if (!requireDb()) return;
-      const t = db.tasks.find(x => x.id === taskId);
-      if (!t) return;
+    // =========================================================================
+    // STATUS ZADANIA: ETYKIETA, UKOŃCZENIE, PRZYWRÓCENIE, COFNIĘCIE (czyste funkcje danych, bez DOM)
+    // Wpisy historii zawsze podają rzeczywisty poprzedni status; historia jest tylko dopisywana (unshift).
+    // =========================================================================
+    function getStatusLabel(task) {
+      const status = task && task.status;
+      if (status === 'IN_PROGRESS') return 'W toku';
+      if (status === 'WAITING_FOR') {
+        const pid = task.waitingForPersonId || (task.waitingFor && task.waitingFor.personId) || task.requesterPersonId || null;
+        return `Czekam na: ${getPerson(pid).canonicalName}`;
+      }
+      if (status === 'DONE') return 'Ukończone';
+      if (status === 'DROPPED') return 'Porzucone';
+      return 'Do zrobienia';
+    }
+
+    function pushStatusAudit(task, oldValue, newValue, reasonComment) {
+      if (!Array.isArray(task.auditLog)) task.auditLog = [];
+      task.auditLog.unshift({
+        id: generateId('log'),
+        timestamp: new Date().toISOString(),
+        changeType: 'STATUS_CHANGED',
+        fieldChanged: 'Status',
+        oldValue,
+        newValue,
+        reasonComment
+      });
+    }
+
+    // Kolejny cykl (klon) bez własnej historii jest usuwany; z historią (wpis inny niż CREATED lub sesja) zostaje.
+    // Zwraca 'NONE' | 'REMOVED' | 'KEPT'.
+    function releaseRecurrenceClone(database, task) {
+      const cloneId = task.recurrenceNextTaskId;
+      if (!cloneId) return 'NONE';
+      delete task.recurrenceNextTaskId;
+      const idx = database.tasks.findIndex(x => x.id === cloneId);
+      if (idx === -1) return 'NONE';
+      const clone = database.tasks[idx];
+      const onlyCreated = (clone.auditLog || []).every(l => l.changeType === 'CREATED');
+      const hasSessions = (database.timeLogs || []).some(l => l.taskId === cloneId);
+      if (onlyCreated && !hasSessions) {
+        database.tasks.splice(idx, 1);
+        return 'REMOVED';
+      }
+      return 'KEPT';
+    }
+
+    // Ukończenie zadania. Zwraca { task, snapshot, clone } albo null (brak zadania lub już ukończone).
+    function completeTaskData(database, taskId) {
+      const t = database.tasks.find(x => x.id === taskId);
+      if (!t || t.status === 'DONE') return null;
+      const oldLabel = getStatusLabel(t); // przed zmianą statusu
+      const snapshot = JSON.parse(JSON.stringify({
+        status: t.status,
+        statusLabel: oldLabel,
+        inMyDay: !!t.inMyDay,
+        isMyDay: !!t.isMyDay,
+        myDayOrder: t.myDayOrder === undefined ? null : t.myDayOrder,
+        waitingFor: t.waitingFor === undefined ? null : t.waitingFor,
+        waitingForPersonId: t.waitingForPersonId === undefined ? null : t.waitingForPersonId,
+        waitingForReason: t.waitingForReason === undefined ? null : t.waitingForReason,
+        waitingSince: t.waitingSince === undefined ? null : t.waitingSince,
+        completedAt: t.completedAt === undefined ? null : t.completedAt,
+        completedAtISO: t.completedAtISO === undefined ? null : t.completedAtISO
+      }));
       t.status = 'DONE';
       t.inMyDay = false;
       t.isMyDay = false;
       t.completedAt = new Date().toISOString();
       t.completedAtISO = t.completedAt;
-      t.auditLog.unshift({
-        id: generateId('log'),
-        timestamp: new Date().toISOString(),
-        changeType: 'STATUS_CHANGED',
-        fieldChanged: 'Status',
-        oldValue: 'W toku',
-        newValue: 'Ukończone',
-        reasonComment: 'Zadanie oznaczone jako ukończone'
-      });
+      snapshot.doneAt = t.completedAt; // pozwala odrzucić przeterminowane „Cofnij”
+      pushStatusAudit(t, oldLabel, 'Ukończone', 'Zadanie oznaczone jako ukończone');
 
       // Jeśli zadanie jest cykliczne (SOP), automatycznie utwórz nową instancję na kolejny okres
+      let clone = null;
       if (t.recurrence && t.recurrence !== 'NONE') {
         const nextDue = computeNextRecurrenceDate(t.dueDate || getTodayISO(), t.recurrence, t.recurrenceRule);
-        const cloned = {
+        clone = {
           ...JSON.parse(JSON.stringify(t)),
           id: generateId('tsk'),
           status: 'TODO',
@@ -8761,13 +8892,109 @@
             reasonComment: `Automatycznie odnowiono zadanie cykliczne (${t.recurrence}) na termin ${nextDue}`
           }]
         };
-        db.tasks.unshift(cloned);
-        showToast(`Ukończono! Utworzono kolejny cykl zadania na ${nextDue}`);
-      } else {
-        showToast('Zadanie ukończone');
+        delete clone.recurrenceNextTaskId;
+        database.tasks.unshift(clone);
+        t.recurrenceNextTaskId = clone.id;
+      }
+      return { task: t, snapshot, clone };
+    }
+
+    // Przywrócenie ukończonego zadania do pracy (bez „odblokowania”, bez Mój Dzień).
+    // Zwraca { task, cloneResult } albo null, gdy zadanie nie jest ukończone.
+    function reopenDoneTaskData(database, taskId) {
+      const t = database.tasks.find(x => x.id === taskId);
+      if (!t || t.status !== 'DONE') return null;
+      t.status = 'TODO';
+      t.completedAt = null;
+      t.completedAtISO = null;
+      t.inMyDay = false;
+      t.isMyDay = false;
+      t.myDayOrder = null;
+      pushStatusAudit(t, 'Ukończone', 'Do zrobienia', 'Przywrócono do pracy');
+      return { task: t, cloneResult: releaseRecurrenceClone(database, t) };
+    }
+
+    // Cofnięcie ukończenia na podstawie migawki z completeTaskData. Zwraca { task, cloneResult, myDayRestored } albo null.
+    function undoCompleteTaskData(database, taskId, snapshot) {
+      const t = database.tasks.find(x => x.id === taskId);
+      if (!t || t.status !== 'DONE' || !snapshot) return null;
+      if (snapshot.doneAt && t.completedAt !== snapshot.doneAt) return null; // zadanie ukończono ponownie — to cofnięcie jest nieaktualne
+      t.status = snapshot.status;
+      t.completedAt = snapshot.completedAt;
+      t.completedAtISO = snapshot.completedAtISO;
+      t.waitingFor = snapshot.waitingFor;
+      t.waitingForPersonId = snapshot.waitingForPersonId;
+      t.waitingForReason = snapshot.waitingForReason;
+      t.waitingSince = snapshot.waitingSince;
+      // Limit Mój Dzień (6) obowiązuje także przy cofnięciu
+      const othersInMyDay = database.tasks.filter(x => x.id !== t.id && x.status !== 'DONE' && x.status !== 'WAITING_FOR' && (x.inMyDay || x.isMyDay)).length;
+      const wantMyDay = !!(snapshot.inMyDay || snapshot.isMyDay);
+      const myDayRestored = wantMyDay && othersInMyDay < MY_DAY_LIMIT;
+      t.inMyDay = myDayRestored;
+      t.isMyDay = myDayRestored;
+      t.myDayOrder = myDayRestored ? snapshot.myDayOrder : null;
+      pushStatusAudit(t, 'Ukończone', snapshot.statusLabel, 'Cofnięto ukończenie');
+      return { task: t, cloneResult: releaseRecurrenceClone(database, t), myDayRestored: myDayRestored || !wantMyDay };
+    }
+
+    // Ukończenie z interfejsu. Zwraca { task, snapshot } albo null (anulowano / brak zadania).
+    async function completeTask(taskId) {
+      if (!requireDb()) return null;
+      const t0 = db.tasks.find(x => x.id === taskId);
+      if (!t0 || t0.status === 'DONE') return null;
+
+      // Stoper mierzy czas tego zadania — zapytaj, co z nim zrobić
+      if (timer.taskId === taskId && timerHasWork()) {
+        const m0 = getCurrentTimerMeasurement();
+        const choice = await fokusChoice(`Stoper zmierzył ${m0.totalMin} min dla „${t0.title}”. Co zrobić z tym czasem?`, {
+          title: 'Ukończenie zadania',
+          confirmLabel: `Zapisz ${m0.totalMin} min i ukończ`,
+          extraLabel: 'Ukończ bez zapisu czasu',
+          cancelLabel: 'Anuluj'
+        });
+        if (choice === 'CANCEL') return null;
+        if (!db.tasks.find(x => x.id === taskId && x.status !== 'DONE')) return null;
+        if (timer.taskId === taskId && timerHasWork()) {
+          if (choice === 'OK') {
+            const m = getCurrentTimerMeasurement();
+            savePomodoroSessionDirect(m.totalMin, timer.plannedMinutes, m.overtimeMin, m.startedAtIso, null, taskId);
+          }
+          resetTimerForTask(null);
+          try { localStorage.removeItem(POMODORO_STORAGE_KEY); } catch (e) {}
+          savePomodoroState();
+        }
       }
 
+      const res = completeTaskData(db, taskId);
+      if (!res) return null;
       saveDatabase();
+      const msg = res.clone
+        ? `Ukończono! Utworzono kolejny cykl zadania na ${res.clone.dueDate}`
+        : 'Zadanie ukończone';
+      showToast(msg, { actionLabel: 'Cofnij', onAction: () => undoCompleteTask(taskId, res.snapshot), durationMs: 6000 });
+      renderApp();
+      return res;
+    }
+
+    function undoCompleteTask(taskId, snapshot) {
+      if (!requireDb()) return;
+      const res = undoCompleteTaskData(db, taskId, snapshot);
+      if (!res) { showToast('Nie można cofnąć — zadanie zmieniło się w międzyczasie'); return; }
+      saveDatabase();
+      let msg = 'Cofnięto ukończenie';
+      if (!res.myDayRestored) msg += ' (Mój Dzień jest pełny — zadanie wróciło do puli)';
+      if (res.cloneResult === 'KEPT') msg += '. Kolejny cykl ma już historię — zostaje na liście';
+      showToast(msg);
+      renderApp();
+      if (pipWindow && !pipWindow.closed) renderPiPContent();
+    }
+
+    function reopenDoneTask(taskId) {
+      if (!requireDb()) return;
+      const res = reopenDoneTaskData(db, taskId);
+      if (!res) return;
+      saveDatabase();
+      showToast(res.cloneResult === 'KEPT' ? 'Przywrócono do pracy. Kolejny cykl ma już historię — zostaje na liście' : 'Przywrócono do pracy');
       renderApp();
     }
 
@@ -9206,6 +9433,7 @@
 
       if (dupochronContext.mode === 'WAITING_FOR') {
         const blocker = getPerson(personId);
+        const oldStatusLabel = getStatusLabel(t); // przed zmianą statusu
         t.status = 'WAITING_FOR';
         t.inMyDay = false;
         t.isMyDay = false;
@@ -9220,7 +9448,7 @@
           timestamp: new Date().toISOString(),
           changeType: 'STATUS_CHANGED',
           fieldChanged: 'Status',
-          oldValue: 'W toku',
+          oldValue: oldStatusLabel,
           newValue: `Czekam na: ${blocker.canonicalName}`,
           initiatedByPersonId: personId,
           reasonCategory: dupochronContext.selectedReasonCategory,
@@ -11022,7 +11250,7 @@
         .replace(/'/g, '&#39;');
     }
 
-    // Skróty klawiszowe (N = Nowe zadanie, 1-7 = Widoki, Esc = Zamknij modal)
+    // Skróty klawiszowe (N = Nowe zadanie, 1-8 = Widoki, Esc = Zamknij modal)
     document.addEventListener('keydown', (e) => {
       const activeTag = document.activeElement ? document.activeElement.tagName : '';
       const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';

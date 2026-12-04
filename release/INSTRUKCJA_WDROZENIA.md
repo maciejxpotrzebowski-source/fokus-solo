@@ -7,6 +7,15 @@
 
 ---
 
+## 0b. Aktualizacja (grudzień 2026): prawda w danych
+
+* **Wigilia (24.12)** jest dniem wolnym od 2025 r. — odliczanie dni roboczych jej nie liczy.
+* **Historia zmian (Dupochron)** podaje rzeczywisty poprzedni status zadania (a nie na sztywno „W toku”).
+* **Ukończenie można cofnąć:** po ukończeniu komunikat (i okienko PiP) ma przycisk „Cofnij” przez 6 s. Wraca poprzedni status i miejsce w Mój Dzień, a w historii zostają oba wpisy.
+* **„Przywróć do pracy”** na ukończonym zadaniu ustawia „Do zrobienia” (wpis „Ukończone → Do zrobienia”). Kolejny cykl zadania cyklicznego, który nie ma jeszcze własnej historii, jest przy tym usuwany.
+* **Ukończenie przy działającym stoperze** pyta o zmierzony czas: zapisz i ukończ / ukończ bez zapisu / anuluj.
+* **Nieudany zapis** nie ginie po cichu: aplikacja ponawia go raz po 5 s, a zamknięcie karty z niezapisaną zmianą ostrzega. Wskaźnik w notatkach pokazuje „Zapisano” dopiero po udanym zapisie.
+
 ## 0a. Aktualizacja (grudzień 2026): plan dnia, przerwy, import kalendarza
 
 * **Plan dnia:** rano, przy pierwszym otwarciu w dniu roboczym, okno z wczorajszymi zadaniami (zostają / do puli), spotkaniami i budżetem dnia, propozycjami zadań, wyborem żaby i zaległymi przypomnieniami. Ręcznie: przycisk „Plan dnia” w kolejce na dziś.
