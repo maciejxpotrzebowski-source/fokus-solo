@@ -1,11 +1,11 @@
 ---
 id: 2026-12-04-serie-cykliczne
-status: w realizacji
+status: zaliczona
 wrazliwa: nie
 typ-testu: trwaly
 galaz: zadanie/2026-12-04-serie-cykliczne
 galaz-bazowa: main
-poprawki: 0
+poprawki: 1
 ---
 
 # Pakiet 6/7: serie zadań cyklicznych, dodatkowe cykle i raport
