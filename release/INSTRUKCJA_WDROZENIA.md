@@ -7,6 +7,12 @@
 
 ---
 
+## 0g. Aktualizacja (grudzień 2026): serie zadań cyklicznych i dodatkowe cykle
+
+* **Serie:** wszystkie cykle tego samego zadania cyklicznego należą do jednej serii (opcjonalne pole `seriesId`). Nowe cykle dziedziczą serię automatycznie; stare zadania są łączone przy wczytaniu po tytule (bez wielkości liter), cykliczności i osobie. Zadania o różnych tytułach (np. „Marża 11/26”) nie są łączone automatycznie.
+* **„Zrób dodatkowy cykl”** w menu ••• zadania cyklicznego: nowe zadanie bez terminu, poza Mój Dzień, z tymi samymi ustawieniami i odznaczonymi krokami; harmonogram serii się nie zmienia. Otwiera się formularz do ewentualnej edycji.
+* **Raporty:** zwijana sekcja „Zadania cykliczne” (respektuje wybrany okres): dla każdej serii liczba cykli planowych i dodatkowych, łączny i średni czas na cykl, średnia estymacja i czasy ostatnich 6 cykli.
+
 ## 0f. Aktualizacja (grudzień 2026): archiwizacja osób
 
 * **Słowniki:** przy osobie przycisk „Archiwizuj” (blokada, gdy ma aktywne zadania; zostaje co najmniej jedna aktywna osoba). Zarchiwizowana osoba znika z wyszukiwarek (formularz i PiP) i z listy, a stare zadania, Historia i Raporty dalej pokazują jej nazwisko.
