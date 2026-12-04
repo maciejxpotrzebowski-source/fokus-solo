@@ -1,11 +1,11 @@
 ---
 id: 2026-12-04-archiwizacja-osob
-status: w realizacji
+status: zaliczona
 wrazliwa: nie
 typ-testu: trwaly
 galaz: zadanie/2026-12-04-archiwizacja-osob
 galaz-bazowa: main
-poprawki: 0
+poprawki: 1
 ---
 
 # Pakiet 5/7: archiwizacja osób w słowniku
