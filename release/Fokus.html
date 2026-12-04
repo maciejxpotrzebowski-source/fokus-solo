@@ -2256,6 +2256,27 @@
       return { id: personId || '', canonicalName: personId ? 'Nieznana osoba' : 'Bez osoby', aliases: [], roleOrDept: '', isPlaceholder: true };
     }
 
+    // Archiwizacja osób: brak pola archivedAt = osoba aktywna (bez migracji). getPerson() dalej zwraca także zarchiwizowanych.
+    function getPersonReferences(database, personId) {
+      const tasks = (database.tasks || []).filter(t => personId && (t.requesterPersonId === personId || t.personId === personId
+        || (t.waitingFor && t.waitingFor.personId === personId) || t.waitingForPersonId === personId));
+      const activeTasks = tasks.filter(t => t.status === 'TODO' || t.status === 'IN_PROGRESS' || t.status === 'WAITING_FOR').length;
+      let auditEntries = 0;
+      (database.tasks || []).forEach(t => {
+        (t.auditLog || []).forEach(e => { if (personId && e && e.initiatedByPersonId === personId) auditEntries++; });
+      });
+      const sessions = (database.timeLogs || []).filter(l => personId && l && (l.personId === personId || l.initiatedByPersonId === personId || l.requesterPersonId === personId)).length;
+      return { activeTasks, allTasks: tasks.length, auditEntries, sessions };
+    }
+
+    // Osoba zarchiwizowana o tej samej nazwie (lub aliasie) — bez wielkości liter i spacji na końcach
+    function findArchivedPersonMatch(database, name) {
+      const q = (name || '').trim().toLowerCase();
+      if (!q) return null;
+      return (database.people || []).find(p => p.archivedAt
+        && ((p.canonicalName || '').trim().toLowerCase() === q || (p.aliases || []).some(a => (a || '').trim().toLowerCase() === q))) || null;
+    }
+
     function getCategory(catId) {
       const c = catId ? db.categories.find(x => x.id === catId) : null;
       if (c) return c;
@@ -3296,8 +3317,30 @@
     }
 
     // Pytanie wyświetlane WEWNĄTRZ okienka PiP (systemowe okna potwierdzenia pojawiałyby się w ukrytej karcie głównej)
-    function pipAsk({ title, message, buttons }) {
+    function pipAsk({ title, message, buttons, overlay = false }) {
       return new Promise(resolve => {
+        // overlay: pytanie nakładane na bieżący widok (np. formularz nowego zadania), bez zmiany widoku i utraty wpisanych pól
+        if (overlay && pipWindow && !pipWindow.closed) {
+          const d = pipWindow.document;
+          const isDarkPip = d.documentElement.classList.contains('dark');
+          const box = d.createElement('div');
+          box.id = 'pipAskOverlay';
+          box.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,0.45)';
+          box.innerHTML = `<div class="w-full space-y-3 p-4 rounded-2xl ${isDarkPip ? 'bg-[#1C1C1E] text-[#F5F5F7]' : 'bg-white text-[#1D1D1F]'}">
+            <p class="text-xs font-semibold">${escapeHtml(title || 'Pytanie')}</p>
+            <p class="text-xs leading-relaxed">${escapeHtml(message)}</p>
+            <div class="space-y-2">${buttons.map((b, i) => `<button type="button" data-ask-ov="${i}" class="w-full py-2 px-4 rounded-2xl text-xs font-semibold ${b.primary ? 'bg-emerald-500 text-white' : (isDarkPip ? 'bg-[#2C2C2E] text-zinc-200' : 'bg-[#F5F5F7] text-zinc-700')}">${escapeHtml(b.label)}</button>`).join('')}</div>
+          </div>`;
+          box.querySelectorAll('[data-ask-ov]').forEach(btn => {
+            btn.onclick = () => {
+              const b = buttons[parseInt(btn.getAttribute('data-ask-ov'), 10)];
+              box.remove();
+              resolve(b ? b.value : null);
+            };
+          });
+          d.body.appendChild(box);
+          return;
+        }
         if (!pipWindow || pipWindow.closed) {
           fokusConfirm(message, { title: title || 'Pytanie', confirmLabel: buttons[0].label, cancelLabel: buttons[1] ? buttons[1].label : 'Anuluj' })
             .then(ok => resolve(ok ? buttons[0].value : (buttons[1] ? buttons[1].value : null)));
@@ -6093,7 +6136,7 @@
                 { value: 'NOT_URGENT', label: 'Niepilne', dot: getUrgencyDotClass('NOT_URGENT') }
               ])}
               ${renderMultiFilter('importance', 'Ważność', IMPORTANCE_OPTIONS)}
-              ${renderMultiFilter('personIds', 'Dla kogo', db.people.map(p => ({ value: p.id, label: p.canonicalName })).concat([{ value: '', label: 'Bez osoby' }]))}
+              ${renderMultiFilter('personIds', 'Dla kogo', db.people.filter(p => !p.archivedAt || db.tasks.some(t => t.requesterPersonId === p.id || t.personId === p.id)).map(p => ({ value: p.id, label: p.canonicalName + (p.archivedAt ? ' (archiwum)' : '') })).concat([{ value: '', label: 'Bez osoby' }]))}
               ${renderMultiFilter('categoryIds', 'Kategoria', db.categories.map(c => ({ value: c.id, label: '#' + c.name, color: c.colorHex })).concat([{ value: '', label: 'Bez kategorii' }]))}
             </div>
       `;
@@ -6960,7 +7003,7 @@
 
               <!-- Lista osób w słowniku z edycją inline oraz zmianą kolejności -->
               <div class="divide-y divide-black/[0.05] dark:divide-[#2C2C2E]">
-                ${db.people.map((p, idx) => `
+                ${db.people.filter(p => !p.archivedAt).map((p, idx, activeList) => `
                   <div class="py-3.5 space-y-2">
                     <div class="flex items-center justify-between gap-3">
                       <!-- Przyciski przesuwania kolejności ↑ / ↓ -->
@@ -6970,11 +7013,11 @@
                           ↑
                         </button>
                         <button onclick="movePerson('${p.id}', 1)" title="Przesuń niżej"
-                          class="w-6 h-6 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center text-xs transition ${idx === db.people.length - 1 ? 'opacity-20 cursor-not-allowed pointer-events-none' : 'cursor-pointer'}">
+                          class="w-6 h-6 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center text-xs transition ${idx === activeList.length - 1 ? 'opacity-20 cursor-not-allowed pointer-events-none' : 'cursor-pointer'}">
                           ↓
                         </button>
                       </div>
-                      <div class="flex-1 grid grid-cols-2 gap-2">
+                      <div class="flex-1 min-w-0 grid grid-cols-2 gap-2">
                         <input type="text" value="${escapeHtml(p.canonicalName)}"
                           onchange="updatePersonName('${p.id}', this.value)"
                           class="text-xs font-semibold px-2 py-1 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/5 focus:bg-white dark:focus:bg-[#2C2C2E] focus:outline-none" />
@@ -6982,7 +7025,11 @@
                           onchange="updatePersonRole('${p.id}', this.value)"
                           class="text-xs text-zinc-400 px-2 py-1 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/5 focus:bg-white dark:focus:bg-[#2C2C2E] focus:outline-none" />
                       </div>
-                      <button onclick="deletePerson('${p.id}')" class="text-xs text-zinc-300 hover:text-rose-500 shrink-0">Usuń</button>
+                      <div class="flex items-center gap-3 shrink-0">
+                        <button onclick="archivePerson('${p.id}')" class="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 shrink-0">Archiwizuj</button>
+                        ${(() => { const r = getPersonReferences(db, p.id); return (r.allTasks + r.auditEntries + r.sessions === 0)
+                          ? `<button onclick="deletePerson('${p.id}')" class="text-xs text-zinc-300 hover:text-rose-500 shrink-0">Usuń</button>` : ''; })()}
+                      </div>
                     </div>
                     <div class="flex items-center gap-2 pl-14">
                       <span class="text-[11px] text-zinc-400 shrink-0">Aliasy:</span>
@@ -6993,6 +7040,26 @@
                   </div>
                 `).join('')}
               </div>
+
+              ${(() => {
+                const archived = db.people.filter(p => p.archivedAt);
+                if (!archived.length) return '';
+                return `
+                <details ${archivedPeopleOpen ? 'open' : ''} ontoggle="archivedPeopleOpen = this.open" class="pt-1">
+                  <summary class="text-xs font-medium text-zinc-500 cursor-pointer select-none">Zarchiwizowane (${archived.length})</summary>
+                  <div class="divide-y divide-black/[0.05] dark:divide-[#2C2C2E] mt-2">
+                    ${archived.map(p => `
+                      <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <div class="text-xs font-semibold truncate">${escapeHtml(p.canonicalName)}</div>
+                          <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(p.roleOrDept || 'bez działu')} · <span class="font-mono">${escapeHtml(p.archivedAt)}</span></div>
+                        </div>
+                        <button onclick="restorePerson('${p.id}')" class="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white shrink-0">Przywróć</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </details>`;
+              })()}
             </section>
 
             <!-- KAFELEK B: SŁOWNIK KATEGORII -->
@@ -8190,8 +8257,9 @@
     // dodawanie nowej osoby w locie. Brak wyboru = zadanie bez osoby (nic nie jest podstawiane).
     function findPeopleMatches(query) {
       const q = (query || '').toLowerCase().trim();
-      if (!q) return db.people.slice();
-      return db.people.filter(p => {
+      const activePeople = db.people.filter(p => !p.archivedAt);
+      if (!q) return activePeople;
+      return activePeople.filter(p => {
         const inName = (p.canonicalName || '').toLowerCase().includes(q);
         const inRole = (p.roleOrDept || '').toLowerCase().includes(q);
         const inAliases = (p.aliases || []).some(a => a.toLowerCase().includes(q));
@@ -8223,7 +8291,7 @@
         </div>
       `).join('');
 
-      if (typed && !db.people.some(p => (p.canonicalName || '').toLowerCase() === typed.toLowerCase())) {
+      if (typed && !db.people.some(p => !p.archivedAt && (p.canonicalName || '').toLowerCase() === typed.toLowerCase())) {
         html += `
           <div data-new-person="${escapeHtml(typed)}"
             class="px-3 py-2 mt-1 rounded-xl text-xs ${isDark ? 'bg-[#2C2C2E] text-white' : 'bg-[#F5F5F7] text-[#1D1D1F]'} font-medium cursor-pointer hover:opacity-80">
@@ -8259,10 +8327,30 @@
       if (drop) drop.classList.add('hidden');
     }
 
-    function createPersonInline(prefix, newName, doc = document) {
+    // Pytanie, gdy dodawana osoba ma tę samą nazwę co zarchiwizowana. true = przywróć, false = utwórz nową.
+    async function askRestoreArchivedPerson(match, doc = document) {
+      const month = (match.archivedAt || '').length >= 7 ? `${match.archivedAt.slice(5, 7)}.${match.archivedAt.slice(0, 4)}` : '';
+      const message = `To ta sama osoba co ${match.canonicalName} (${match.roleOrDept || 'bez działu'}${month ? ', zarchiwizowana ' + month : ', zarchiwizowana'})?`;
+      if (doc !== document) {
+        const v = await pipAsk({ title: 'Ta sama osoba?', message, overlay: true,
+          buttons: [{ label: 'Przywróć', value: true, primary: true }, { label: 'Utwórz nową', value: false }] });
+        return v === true;
+      }
+      return fokusConfirm(message, { title: 'Ta sama osoba?', confirmLabel: 'Przywróć', cancelLabel: 'Utwórz nową' });
+    }
+
+    async function createPersonInline(prefix, newName, doc = document) {
       if (!requireDb()) return;
       const name = (newName || '').trim();
       if (!name) return;
+      const archived = findArchivedPersonMatch(db, name);
+      if (archived && await askRestoreArchivedPerson(archived, doc)) {
+        delete archived.archivedAt;
+        saveDatabase();
+        selectPersonFromDropdown(prefix, archived.id, doc);
+        showToast(`Przywrócono „${archived.canonicalName}” w Słowniku Osób`);
+        return;
+      }
       const newPerson = {
         id: generateId('per'),
         canonicalName: name,
@@ -8276,6 +8364,14 @@
       showToast(`Dodano „${name}” do Słownika Osób`);
     }
 
+    // Dokładne dopasowanie nazwy lub aliasu wśród aktywnych osób (zarchiwizowane pomijane, także po aliasie)
+    function findExactPersonMatches(database, typed) {
+      const q = (typed || '').trim().toLowerCase();
+      if (!q) return [];
+      return (database.people || []).filter(p => !p.archivedAt
+        && ((p.canonicalName || '').toLowerCase() === q || (p.aliases || []).some(a => (a || '').toLowerCase() === q)));
+    }
+
     // Odczyt pola osoby przy zapisie: pusty tekst = brak osoby; tekst bez wyboru = jednoznaczne dopasowanie albo błąd
     function resolvePersonPicker(prefix, doc = document) {
       const hidden = doc.getElementById(prefix + 'PersonId');
@@ -8285,8 +8381,7 @@
       if (hidden && hidden.value && getPerson(hidden.value).canonicalName === typed) {
         return { ok: true, personId: hidden.value };
       }
-      const q = typed.toLowerCase();
-      const exact = db.people.filter(p => (p.canonicalName || '').toLowerCase() === q || (p.aliases || []).some(a => a.toLowerCase() === q));
+      const exact = findExactPersonMatches(db, typed);
       const candidates = exact.length ? exact : findPeopleMatches(typed);
       if (candidates.length === 1) return { ok: true, personId: candidates[0].id };
       return { ok: false, error: `Wybierz osobę z listy lub dodaj „${typed}” do słownika` };
@@ -9868,7 +9963,7 @@
     // =========================================================================
     // ZARZĄDZANIE SŁOWNIKAMI (OSOBY, KATEGORIE, SZABLONY SOP)
     // =========================================================================
-    function addPersonFromDictionary() {
+    async function addPersonFromDictionary() {
       if (!requireDb()) return;
       const name = document.getElementById('newPersonName').value.trim();
       const role = document.getElementById('newPersonRole').value.trim();
@@ -9878,6 +9973,14 @@
         return;
       }
       const aliases = aliasesRaw.split(',').map(a => a.trim().toLowerCase()).filter(Boolean);
+      const archived = findArchivedPersonMatch(db, name);
+      if (archived && await askRestoreArchivedPerson(archived)) {
+        delete archived.archivedAt;
+        saveDatabase();
+        showToast(`Przywrócono osobę: ${archived.canonicalName}`);
+        renderApp();
+        return;
+      }
       db.people.push({
         id: generateId('per'),
         canonicalName: name,
@@ -9919,26 +10022,61 @@
 
     async function deletePerson(personId) {
       if (!requireDb()) return;
-      if (db.people.length <= 1) {
+      if (db.people.filter(x => !x.archivedAt).length <= 1) {
         showToast('Wymagana jest co najmniej jedna osoba w słowniku');
         return;
       }
-      const hasTasks = db.tasks.some(t => (t.requesterPersonId === personId || t.personId === personId || (t.waitingFor && t.waitingFor.personId === personId) || t.waitingForPersonId === personId));
-      if (hasTasks) {
-        showToast('Nie można usunąć osoby, do której są przypisane zadania');
+      const refs = getPersonReferences(db, personId);
+      if (refs.allTasks + refs.auditEntries + refs.sessions > 0) {
+        showToast('Ta osoba ma historię — można ją tylko zarchiwizować');
         return;
       }
-      if (!(await fokusConfirm('Osoba zniknie ze słownika (nie ma przypisanych zadań).', { title: 'Usunąć osobę?', confirmLabel: 'Usuń', danger: true }))) return;
+      if (!(await fokusConfirm('Osoba zniknie ze słownika (nie ma żadnych powiązań).', { title: 'Usunąć osobę?', confirmLabel: 'Usuń', danger: true }))) return;
       db.people = db.people.filter(p => p.id !== personId);
       saveDatabase();
       renderApp();
     }
 
+    async function archivePerson(personId) {
+      if (!requireDb()) return;
+      const p = db.people.find(x => x.id === personId);
+      if (!p || p.archivedAt) return;
+      const refs = getPersonReferences(db, personId);
+      if (refs.activeTasks > 0) {
+        const n = refs.activeTasks;
+        const forma = n === 1 ? 'aktywne zadanie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'aktywne zadania' : 'aktywnych zadań');
+        showToast(`Ma ${n} ${forma} — najpierw je zamknij lub przypisz komuś innemu`);
+        return;
+      }
+      if (db.people.filter(x => !x.archivedAt).length <= 1) {
+        showToast('Musi zostać co najmniej jedna aktywna osoba');
+        return;
+      }
+      if (!(await fokusConfirm('Osoba zniknie z wyszukiwarek i listy, ale stare zadania, historia i raporty dalej pokażą jej nazwisko. Archiwizację można cofnąć.', { title: `Zarchiwizować: ${p.canonicalName}?`, confirmLabel: 'Archiwizuj' }))) return;
+      p.archivedAt = getTodayISO();
+      saveDatabase();
+      renderApp();
+      showToast(`Zarchiwizowano: ${p.canonicalName}`);
+    }
+
+    function restorePerson(personId) {
+      if (!requireDb()) return;
+      const p = db.people.find(x => x.id === personId);
+      if (!p) return;
+      delete p.archivedAt;
+      saveDatabase();
+      renderApp();
+      showToast(`Przywrócono: ${p.canonicalName}`);
+    }
+
+    let archivedPeopleOpen = false;
+
     function movePerson(personId, dir) {
       if (!requireDb()) return;
       const idx = db.people.findIndex(p => p.id === personId);
       if (idx === -1) return;
-      const targetIdx = idx + dir;
+      let targetIdx = idx + dir;
+      while (targetIdx >= 0 && targetIdx < db.people.length && db.people[targetIdx].archivedAt) targetIdx += dir;
       if (targetIdx < 0 || targetIdx >= db.people.length) return;
       const item = db.people.splice(idx, 1)[0];
       db.people.splice(targetIdx, 0, item);
