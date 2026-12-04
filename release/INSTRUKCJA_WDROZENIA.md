@@ -7,6 +7,13 @@
 
 ---
 
+## 0d. Aktualizacja (grudzień 2026): Plan dnia z minutami, mniej okien
+
+* **Plan dnia:** na samej górze przypomnienia „Czekam na” (dziś i zaległe) z polem „na dziś” — zaznaczone trafiają do Mój Dzień i mogą być żabą. Licznik na żywo: `Mój Dzień N/6 · zadania + spotkania = W / 5 h`, kolor jak na pasku budżetu dnia (ta sama formuła). Limit 6 obowiązuje także dla ASAP.
+* **Mniej okien Dupochronu:** okno z pytaniem o osobę i powód pojawia się tylko przy zmianie terminu i włączeniu ASAP. Zmiana pilności, ważności i wyłączenie ASAP zapisują się od razu (wpis w historii zostaje, bez powodu).
+* **Zakładki bez liczników.**
+* **Okno korekty po Overtime:** bez przycisku „Plan (Xm)” i bez bursztynowego baneru; zostaje zapis łącznego czasu i ręczna korekta liczbą.
+
 ## 0c. Aktualizacja (grudzień 2026): kolejka Mój Dzień
 
 * **„Czekam na” w Mój Dzień:** zadanie oznaczone na dziś zostaje w kolejce także po przejściu w „Czekam na” (ikona klepsydry, data przypomnienia). Liczy się do limitu 6 i do budżetu ALPEN, może być żabą. Odblokowanie zostawia je w Mój Dzień.
