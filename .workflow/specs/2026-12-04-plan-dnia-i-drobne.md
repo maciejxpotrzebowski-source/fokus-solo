@@ -1,6 +1,6 @@
 ---
 id: 2026-12-04-plan-dnia-i-drobne
-status: w realizacji
+status: zaliczona
 wrazliwa: nie
 typ-testu: trwaly
 galaz: zadanie/2026-12-04-plan-dnia-i-drobne
