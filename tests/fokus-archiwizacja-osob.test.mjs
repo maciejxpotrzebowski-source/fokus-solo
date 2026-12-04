@@ -72,4 +72,13 @@ describe('Archiwizacja osób', () => {
     assert.match(html, /Zarchiwizowane \(/);
     assert.match(html, /pipAsk\(\{ title: 'Ta sama osoba\?'/);
   });
+
+  test('findExactPersonMatches: alias i nazwa zarchiwizowanej osoby nie sa dopasowywane (archiw)', () => {
+    const d = makeDb();
+    const f = loadFokus({ db: d });
+    assert.deepEqual(f.findExactPersonMatches(d, 'bn').map(p => p.id), []);
+    assert.deepEqual(f.findExactPersonMatches(d, 'Bartek Nowak').map(p => p.id), []);
+    assert.deepEqual(f.findExactPersonMatches(d, ' AN ').map(p => p.id), ['per_a']);
+    assert.deepEqual(f.findExactPersonMatches(d, 'celina').map(p => p.id), ['per_c']);
+  });
 });

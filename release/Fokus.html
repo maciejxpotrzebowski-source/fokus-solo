@@ -8364,6 +8364,14 @@
       showToast(`Dodano „${name}” do Słownika Osób`);
     }
 
+    // Dokładne dopasowanie nazwy lub aliasu wśród aktywnych osób (zarchiwizowane pomijane, także po aliasie)
+    function findExactPersonMatches(database, typed) {
+      const q = (typed || '').trim().toLowerCase();
+      if (!q) return [];
+      return (database.people || []).filter(p => !p.archivedAt
+        && ((p.canonicalName || '').toLowerCase() === q || (p.aliases || []).some(a => (a || '').toLowerCase() === q)));
+    }
+
     // Odczyt pola osoby przy zapisie: pusty tekst = brak osoby; tekst bez wyboru = jednoznaczne dopasowanie albo błąd
     function resolvePersonPicker(prefix, doc = document) {
       const hidden = doc.getElementById(prefix + 'PersonId');
@@ -8373,8 +8381,7 @@
       if (hidden && hidden.value && getPerson(hidden.value).canonicalName === typed) {
         return { ok: true, personId: hidden.value };
       }
-      const q = typed.toLowerCase();
-      const exact = db.people.filter(p => !p.archivedAt && (p.canonicalName || '').toLowerCase() === q || (p.aliases || []).some(a => a.toLowerCase() === q));
+      const exact = findExactPersonMatches(db, typed);
       const candidates = exact.length ? exact : findPeopleMatches(typed);
       if (candidates.length === 1) return { ok: true, personId: candidates[0].id };
       return { ok: false, error: `Wybierz osobę z listy lub dodaj „${typed}” do słownika` };
@@ -10015,7 +10022,7 @@
 
     async function deletePerson(personId) {
       if (!requireDb()) return;
-      if (db.people.length <= 1) {
+      if (db.people.filter(x => !x.archivedAt).length <= 1) {
         showToast('Wymagana jest co najmniej jedna osoba w słowniku');
         return;
       }
@@ -10036,7 +10043,9 @@
       if (!p || p.archivedAt) return;
       const refs = getPersonReferences(db, personId);
       if (refs.activeTasks > 0) {
-        showToast(`Ma ${refs.activeTasks} aktywnych zadań — najpierw je zamknij lub przypisz komuś innemu`);
+        const n = refs.activeTasks;
+        const forma = n === 1 ? 'aktywne zadanie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'aktywne zadania' : 'aktywnych zadań');
+        showToast(`Ma ${n} ${forma} — najpierw je zamknij lub przypisz komuś innemu`);
         return;
       }
       if (db.people.filter(x => !x.archivedAt).length <= 1) {
