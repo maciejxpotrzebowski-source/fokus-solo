@@ -123,15 +123,51 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.equal(canAddToMyDay(getMyDayTasks().length), false);
     });
 
-    test('Zadania DONE i WAITING_FOR nie liczą się do limitu', () => {
+    test('Czekam na w Mój Dzień liczy się do limitu, DONE i DROPPED nie', () => {
       const tasks = [
-        ...Array.from({ length: 5 }, (_, i) => activeTask(i)),
+        ...Array.from({ length: 4 }, (_, i) => activeTask(i)),
         { ...activeTask(10), status: 'DONE' },
-        { ...activeTask(11), status: 'WAITING_FOR' }
+        { ...activeTask(11), status: 'DROPPED' },
+        { ...activeTask(12), status: 'WAITING_FOR' },
+        { ...activeTask(13), status: 'WAITING_FOR', inMyDay: false, isMyDay: false }
       ];
       const { canAddToMyDay, getMyDayTasks } = loadFokus({ db: { tasks } });
       assert.equal(getMyDayTasks().length, 5);
-      assert.equal(canAddToMyDay(getMyDayTasks().length), true);
+      assert.ok(getMyDayTasks().some(t => t.status === 'WAITING_FOR'));
+      assert.equal(canAddToMyDay(getMyDayTasks().length, { isAsap: false }), true);
+    });
+
+    test('Czekam na w Mój Dzień: 6 zadań z „Czekam na” blokuje zwykłe zadanie', () => {
+      const tasks = [
+        ...Array.from({ length: 3 }, (_, i) => activeTask(i)),
+        ...Array.from({ length: 3 }, (_, i) => ({ ...activeTask(20 + i), status: 'WAITING_FOR' }))
+      ];
+      const { canAddToMyDay, getMyDayTasks } = loadFokus({ db: { tasks } });
+      assert.equal(getMyDayTasks().length, 6);
+      assert.equal(canAddToMyDay(getMyDayTasks().length, { isAsap: false }), false);
+    });
+
+    test('Czekam na w Mój Dzień: suma ALPEN liczy też minuty zadania „Czekam na”', () => {
+      const tasks = [
+        { ...activeTask(1), estimatedMinutes: 60 },
+        { ...activeTask(2), estimatedMinutes: 45, status: 'WAITING_FOR' }
+      ];
+      const { getMyDayTasks } = loadFokus({ db: { tasks } });
+      const total = getMyDayTasks().reduce((acc, t) => acc + (parseInt(t.estimatedMinutes, 10) || 0), 0);
+      assert.equal(total, 105);
+    });
+
+    test('ASAP ponad limit: zadanie ASAP można dodać przy 6 i 7 zadaniach', () => {
+      const { canAddToMyDay } = loadFokus();
+      assert.equal(canAddToMyDay(6, { isAsap: true }), true);
+      assert.equal(canAddToMyDay(7, { isAsap: true }), true);
+    });
+
+    test('ASAP ponad limit: zwykłe zadanie przy 6 jest blokowane, bez zadania działa jak dawniej', () => {
+      const { canAddToMyDay } = loadFokus();
+      assert.equal(canAddToMyDay(6, { isAsap: false }), false);
+      assert.equal(canAddToMyDay(6), false);
+      assert.equal(canAddToMyDay(5, { isAsap: false }), true);
     });
   });
 

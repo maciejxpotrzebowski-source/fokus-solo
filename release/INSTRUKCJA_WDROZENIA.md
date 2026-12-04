@@ -7,6 +7,14 @@
 
 ---
 
+## 0c. Aktualizacja (grudzień 2026): kolejka Mój Dzień
+
+* **„Czekam na” w Mój Dzień:** zadanie oznaczone na dziś zostaje w kolejce także po przejściu w „Czekam na” (ikona klepsydry, data przypomnienia). Liczy się do limitu 6 i do budżetu ALPEN, może być żabą. Odblokowanie zostawia je w Mój Dzień.
+* **Usunięto kafelek „Czekam na odpowiedź”** z widoku Mój Dzień; zadania „Czekam na” są w kolejce.
+* **ASAP ponad limit:** zadanie ASAP można dodać do Mój Dzień nawet przy 6 zadaniach; licznik N/6 jest wtedy czerwony.
+* **Jedna nazwa „na dziś”:** gwiazdka i „Zdejmij z dziś” wszędzie (kolejka, Kafelek 01, lista, macierz); lista nazywa się „Mój Dzień”.
+* **Termin w kolejce i Kafelku 01** ma kolor odliczania (szary / bursztynowy / czerwony).
+
 ## 0b. Aktualizacja (grudzień 2026): prawda w danych
 
 * **Wigilia (24.12)** jest dniem wolnym od 2025 r. — odliczanie dni roboczych jej nie liczy.

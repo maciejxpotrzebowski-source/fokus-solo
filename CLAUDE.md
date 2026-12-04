@@ -75,8 +75,8 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Opiera się na konse
 
 ### 1.1. Reguła Ivy Lee + „Eat That Frog” (Kafelek 01 i 02)
 * **Status:** limit 6 i plan dnia — heurystyka (Ivy Lee, anegdota historyczna; oryginalnie listę pisano wieczorem na następny dzień), liczba 6 to decyzja Maćka. „Eat That Frog” — heurystyka z literatury poradnikowej. Jedno skupienie — inspirowane badaniami nad osadem uwagi, które dotyczą przełączania się między niedokończonymi zadaniami; zwijanie wierszy to przeniesienie tej idei na interfejs.
-* **Zasada:** Lista `Mój Dzień` może zawierać **maksymalnie 6 aktywnych zadań** jednocześnie (`myDayTasks.length <= 6`).
-* **Zakaz:** Nigdy nie znoś limitu 6 zadań na widoku `Mój Dzień`. Aby dodać 7. zadanie na dzisiaj, użytkownik musi najpierw ukończyć, odłożyć lub przełączyć w stan `WAITING_FOR` jedno z obecnych zadań.
+* **Zasada:** Lista `Mój Dzień` może zawierać **maksymalnie 6 zadań** oznaczonych ręcznie „na dziś” (`myDayTasks.length <= 6`): aktywnych (`TODO`, `IN_PROGRESS`) oraz „Czekam na” (`WAITING_FOR`, wyróżnione ikoną klepsydry; mogą być żabą i liczą się do budżetu ALPEN). Zadanie ASAP (`isAsap`) można dodać ponad limit (`canAddToMyDay(count, task)`); licznik `N/6` przy N > 6 jest czerwony. `DONE` i `DROPPED` nie liczą się.
+* **Zakaz:** Nigdy nie znoś limitu 6 zadań na widoku `Mój Dzień`. Aby dodać 7. zadanie na dzisiaj, użytkownik musi najpierw ukończyć lub zdjąć z dziś jedno z obecnych zadań (przejście w `WAITING_FOR` nie zdejmuje zadania z dziś). Wyjątek: zadanie ASAP. Czynność ma jedną nazwę i ikonę: gwiazdka, „Zdejmij z dziś”.
 * **Zasada Jednego Skupienia:** W Kafelku `01 · Teraz robię` wyświetlane jest w pełnym rozwinięciu **wyłącznie jedno zadanie** (domyślnie pozycja `#1 — Dzisiejsza Żaba`). Pozostałe zadania w Kafelku `02` są zwinięte do pojedynczego wiersza, aby ograniczyć przełączanie uwagi między zadaniami.
 
 ### 1.2. Metoda ALPEN (Budżet Czasu 60/40)
@@ -177,9 +177,9 @@ Zgodnie z założeniem: **na ten moment aplikacja jest w $100\%$ narzędziem jed
 
 ## 5. Zautomatyzowany Pakiet Testów Jednostkowych i Integralności (`npm test`)
 
-Projekt posiada kompletny pakiet 126 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
+Projekt posiada kompletny pakiet 147 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
 1. **Macierz Eisenhowera i odliczanie terminu:** kwadrant tylko z atrybutów (Pilne/Niepilne + ASAP, Ważne/Nieważne), mapowanie starych wartości bez zmiany kwadrantu, odliczanie w dniach roboczych (piątek → poniedziałek = 1 dzień rob., urlopy i święta pominięte, „po terminie N dni rob.”).
-2. **Limit Ivy Lee:** gwarancja, że na liście `Mój Dzień` nigdy nie znajdzie się więcej niż 6 aktywnych zadań (zarówno przy dodawaniu z macierzy, z modala, jak i przy odblokowywaniu).
+2. **Limit Ivy Lee:** gwarancja, że na liście `Mój Dzień` nigdy nie znajdzie się więcej niż 6 zadań (aktywnych i „Czekam na”; zarówno przy dodawaniu z macierzy, z modala, jak i przy odblokowywaniu), z wyjątkiem zadań ASAP, które można dodać ponad limit.
 3. **Metoda ALPEN & Kalendarz Zasobów:** progi kolorystyczne sumy estymacji ($\le 240\text{ min}$ neutralny, $241-300\text{ min}$ bursztynowy, $> 300\text{ min}$ czerwony alarm) oraz pomniejszanie dostępnego skupienia przez spotkania i urlopy.
 4. **Pomodoro Overtime:** poprawne zliczanie rzeczywistego czasu pracy ($planned + overtime = total$).
 5. **Nienadpisywalność `originalDueDate` & Append-Only Audit Log:** dowód, że termin pierwotny nie ulega zatarciu.
@@ -195,6 +195,7 @@ Projekt posiada kompletny pakiet 126 testów wbudowany w `node:test` (uruchamian
 
 Przed zatwierdzeniem jakiejkolwiek zmiany w kodzie upewnij się, że:
 - [ ] Uruchomiłeś `npm test` (lub `node --test tests/*.test.mjs`) i **wszystkie testy zakończyły się wynikiem zielonym (100% pass)**.
+- [ ] Limit 6 w Mój Dzień liczy zadania aktywne i „Czekam na”; ASAP można dodać ponad limit; każde dodawanie przechodzi przez `canAddToMyDay(count, task)`.
 - [ ] Żaden widok nie wprowadził paska bocznego (Sidebar) ani nie złamał siatki zaokrąglonych kart `.bento-card` (`24px`).
 - [ ] Wszystkie 6 zakładek w Segmented Control (`Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Czekam na`, `Raporty`) oraz `Słowniki` i `Instrukcja` w menu ustawień (⚙️) renderują się poprawnie.
 - [ ] Wygląd został przetestowany zarówno w **Motywie Jasnym (`#F5F5F7`)**, jak i w **Motywie Ciemnym (`#000000` / `#1C1C1E`)**.
@@ -220,7 +221,7 @@ Dawne pliki `docs/SPECYFIKACJA_TECHNICZNA.md`, `docs/TESTS.md`, `Fokus_naprawa_p
 * **Słownik osób:** `canonicalName` + `roleOrDept` + ukryte `aliases[]`; nową osobę można dodać w locie z formularza.
 * **Dupochron:** wpisy automatyczne (utworzenie, zmiana statusu, kroki, sesje czasu); zmiana terminu / pilności / ważności oraz przejście w `WAITING_FOR` idą przez mikro-prompt z osobą zlecającą (`initiatedByPersonId`) i powodem; możliwe są ręczne notatki audytowe. Porzucenie zadania = status `DROPPED` z powodem, a nie usunięcie.
 * **Czas:** presety Pomodoro 15/25/45/60/90 + własny; sesja dopisana ręcznie („z palca”) liczy się w raportach tak samo jak sesja ze stopera. Stoper liczy czas ze znaczników `Date.now()` (odporny na usypianie karty), a stan trwającej sesji trzyma w `localStorage`.
-* **Czekam na:** kto blokuje, czego brakuje, od kiedy (licznik dni); powrót do pracy respektuje limit 6 zadań.
+* **Czekam na:** kto blokuje, czego brakuje, od kiedy (licznik dni); zadanie „Czekam na” oznaczone na dziś zostaje w Mój Dzień (liczy się do limitu 6); odblokowanie zadania spoza Mój Dzień respektuje limit (poza ASAP).
 * **Raporty:** okresy kalendarzowe `Dzień` / `Tydzień` (pn–pt) / `Miesiąc` / `Kwartał` / `Cała historia` z przyciskami ‹ › do poprzedniego i kolejnego okresu (bez wychodzenia w przyszłość). Zawartość: wykonane zadania, czas skupienia, punktualność względem `originalDueDate`, liczba zmian terminów; czas wg osób i kategorii; ranking zadań; rejestr przesunięć (Dupochron); dziennik sesji; eksport CSV. Plik `fokus-db.json` ma się nadawać do bezpośredniego podpięcia w Power BI.
 * **Kalendarz:** spotkania (także cykliczne) pomniejszają budżet ALPEN; urlop / dzień wolny = 0 h skupienia i nie jest dniem roboczym w algorytmie pilności.
 * **Skróty:** `N` nowe zadanie (Enter w tytule = zapis), `1–8` widoki, `Esc` zamyka modal.
