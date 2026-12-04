@@ -7,6 +7,14 @@
 
 ---
 
+## 0e. Aktualizacja (grudzień 2026): „Czekam na” w liście zamiast zakładki
+
+* **5 zakładek:** `Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Raporty`. Skróty: 1–5 zakładki, 6 Słowniki, 7 Instrukcja.
+* **Widok „Czekam na”** w „Wszystkich zadaniach” (przycisk w „Widokach”): tylko zadania czekające, posortowane po dacie przypomnienia (bez daty na końcu).
+* **Pigułka statusu** pokazuje „Czekam na · data przypomnienia” (czerwona, gdy zaległa). Po najechaniu (ok. 0,3 s) dymek: od kogo i na co.
+* **Menu •••:** „Odblokuj” zamiast „Wróć do pracy”.
+* Znika licznik „od ilu dni czekam” i przycisk „Wyślij ping” (razem z zakładką); dane `waitingFor` bez zmian.
+
 ## 0d. Aktualizacja (grudzień 2026): Plan dnia z minutami, mniej okien
 
 * **Plan dnia:** na samej górze przypomnienia „Czekam na” (dziś i zaległe) z polem „na dziś” — zaznaczone trafiają do Mój Dzień i mogą być żabą. Licznik na żywo: `Mój Dzień N/6 · zadania + spotkania = W / 5 h`, kolor jak na pasku budżetu dnia (ta sama formuła). Limit 6 obowiązuje także dla ASAP.
