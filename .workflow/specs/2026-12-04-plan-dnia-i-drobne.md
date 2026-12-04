@@ -78,7 +78,7 @@ Typ „kroki” = orkiestrator przechodzi je sam w podglądzie przeglądarki; �
 | K3 | przegląd diffu + `git diff main...HEAD \| grep -nE "https?://"` | brak sekretów i nowych adresów | automat |
 | K4 | `grep -c "navBadge" release/Fokus.html` | `0` | automat |
 | K5 | `grep -c "label: \`Plan (" release/Fokus.html` | `0` | automat |
-| K6 | `grep -c "bg-amber-500/10 border border-amber-500/20" release/Fokus.html` | `0` | automat |
+| K6 | `grep -nE "cpsOvertimeNotice\|noticeEl.className" release/Fokus.html \| grep -c amber` | `0` (okno korekty Overtime bez bursztynowej ramki; poprawione 2026-12-05 — pierwotne kryterium liczyło też 5 innych, istniejących wcześniej ramek spoza zakresu) | automat |
 | K7 | `node --test --test-name-pattern="computeDayBudget" tests/*.test.mjs` | `pass` ≥ 3 (progi 240/241/300/301 z minutami spotkań), `fail 0` | automat |
 | K8 | Orkiestrator w podglądzie (kopia bazy demo): zmiana ważności w formularzu i wyłączenie ASAP nie otwierają okna, a wpis jest w Historii; włączenie ASAP i zmiana terminu otwierają okno; w Planie dnia zaznaczanie zmienia minuty i kolor na żywo; przypomnienie zaznaczone „na dziś” trafia do Mój Dzień | wszystkie przejścia zgodne | kroki |
 | K9 | Zrzuty: pasek zakładek bez liczników, Plan dnia z przypomnieniami na górze i licznikiem minut, okno korekty Overtime (jasny i ciemny) | Maciek ocenia wygląd | ręczne |
