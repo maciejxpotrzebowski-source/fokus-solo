@@ -1,11 +1,11 @@
 ---
 id: 2026-12-04-kolejka-moj-dzien
-status: w realizacji
+status: zaliczona
 wrazliwa: nie
 typ-testu: trwaly
 galaz: zadanie/2026-12-04-kolejka-moj-dzien
 galaz-bazowa: main
-poprawki: 0
+poprawki: 1
 ---
 
 # Pakiet 2/7: kolejka Mój Dzień — „Czekam na” w kolejce, ASAP ponad limit, jedna nazwa „na dziś”
