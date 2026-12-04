@@ -10732,7 +10732,8 @@
       const cap = getDailyCapacity(today);
       const myDay = getMyDayTasks();
       const suggestions = getDayPlanSuggestions(5);
-      const followUps = getDueFollowUps(db.tasks, today);
+      // Przypomnienia „Czekam na” (dziś i zaległe); te, które już są w Mój Dzień, widać w sekcji „zostają na dziś”
+      const followUps = getDueFollowUps(db.tasks, today).filter(t => !(t.inMyDay || t.isMyDay));
       const todaysEvents = (db.calendarEvents || []).filter(e => e.type !== 'VACATION' && isCalendarEventActiveOnDate(e, today))
         .sort((a, b) => (a.startTime || '99').localeCompare(b.startTime || '99'));
       const frogId = myDay.length ? myDay[0].id : '';
@@ -10753,14 +10754,38 @@
           </div>`;
       };
 
+      const followRow = (t) => {
+        const f = getFollowUpInfo(t, today);
+        const pr = getTaskPriority(t);
+        const who = getPerson(t.waitingForPersonId || (t.waitingFor && t.waitingFor.personId)).canonicalName;
+        return `
+          <div class="flex items-center gap-3 py-2">
+            <input type="checkbox" class="dp-plan-check w-4 h-4 rounded accent-zinc-900 dark:accent-white cursor-pointer shrink-0" data-task-id="${t.id}" data-kind="followup" onchange="updateDayPlanCounter()" title="Na dziś" />
+            <span class="w-1.5 h-1.5 rounded-full shrink-0 ${getUrgencyDotClass(pr.level)}"></span>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-medium truncate">${escapeHtml(t.title)}</div>
+              <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(who)}</div>
+            </div>
+            <span class="font-mono text-[11px] shrink-0 ${f.overdue ? 'text-rose-500 font-semibold' : 'text-amber-500'}">${formatDateShort(t.waitingFor.followUpDate)}</span>
+            <label class="flex items-center gap-1 text-[11px] text-zinc-500 cursor-pointer shrink-0" title="Dzisiejsza żaba — najważniejsze zadanie dnia">
+              <input type="radio" name="dpPlanFrog" value="${t.id}" class="accent-emerald-500" /> Żaba
+            </label>
+          </div>`;
+      };
+
       document.getElementById('dayPlanBody').innerHTML = `
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <span class="text-xs uppercase tracking-widest text-zinc-400 font-medium inline-flex items-center gap-1.5">${icon('sunrise')} Plan dnia</span>
-            <h2 class="text-lg font-semibold tracking-tight mt-1">${PL_WEEKDAYS[d.getDay()].charAt(0).toUpperCase() + PL_WEEKDAYS[d.getDay()].slice(1)}, ${d.getDate()} ${PL_MONTHS_SHORT[d.getMonth()]}</h2>
-          </div>
-          <span id="dayPlanCounter" class="text-xs font-mono px-2.5 py-1 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E]"></span>
+        <div>
+          <span class="text-xs uppercase tracking-widest text-zinc-400 font-medium inline-flex items-center gap-1.5">${icon('sunrise')} Plan dnia</span>
+          <h2 class="text-lg font-semibold tracking-tight mt-1">${PL_WEEKDAYS[d.getDay()].charAt(0).toUpperCase() + PL_WEEKDAYS[d.getDay()].slice(1)}, ${d.getDate()} ${PL_MONTHS_SHORT[d.getMonth()]}</h2>
         </div>
+
+        <div id="dayPlanCounter" class="text-xs font-mono px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E] leading-relaxed"></div>
+
+        ${followUps.length ? `
+          <div class="space-y-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-500 inline-flex items-center gap-1.5">${icon('bell')} Przypomnienia „Czekam na” — dodać na dziś?</div>
+            <div class="divide-y divide-black/5 dark:divide-white/5">${followUps.map(followRow).join('')}</div>
+          </div>` : ''}
 
         <div class="p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/50 text-xs space-y-1.5">
           <div class="flex items-center justify-between">
@@ -10784,16 +10809,6 @@
             <div class="divide-y divide-black/5 dark:divide-white/5">${suggestions.map(t => taskRow(t, { kind: 'add', checked: false })).join('')}</div>
           </div>` : ''}
 
-        ${followUps.length ? `
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-500 inline-flex items-center gap-1.5">${icon('bell')} Przypomnienia „Czekam na” na dziś</div>
-            ${followUps.map(t => `
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="truncate">${escapeHtml(t.title)} <span class="text-zinc-400">· ${escapeHtml(getPerson(t.waitingForPersonId || (t.waitingFor && t.waitingFor.personId)).canonicalName)}</span></span>
-                <span class="font-mono text-[11px] ${getFollowUpInfo(t, today).overdue ? 'text-rose-500 font-semibold' : 'text-amber-500'}">${formatDateShort(t.waitingFor.followUpDate)}</span>
-              </div>`).join('')}
-          </div>` : ''}
-
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-black/5 dark:border-white/5">
           <button type="button" onclick="skipDayPlan()" class="px-3 py-2 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">Pomiń</button>
           <button type="button" id="dayPlanApplyBtn" onclick="applyDayPlan()"
@@ -10806,11 +10821,15 @@
     }
 
     function updateDayPlanCounter() {
-      const checked = [...document.querySelectorAll('.dp-plan-check')].filter(c => c.checked).length;
+      const ids = [...document.querySelectorAll('.dp-plan-check')].filter(c => c.checked).map(c => c.getAttribute('data-task-id'));
+      const chosen = ids.map(id => db.tasks.find(x => x.id === id)).filter(Boolean);
+      const checked = chosen.length;
+      const budget = computeDayBudget(chosen, getDailyCapacity(getTodayISO()));
+      const levelClass = ({ ALARM: 'text-rose-500', WARNING: 'text-amber-500', NEUTRAL: '' })[budget.level];
       const el = document.getElementById('dayPlanCounter');
       if (el) {
-        el.textContent = `Mój Dzień: ${checked}/6`;
-        el.classList.toggle('text-rose-500', checked > MY_DAY_LIMIT);
+        el.innerHTML = `<span class="${checked > MY_DAY_LIMIT ? 'text-rose-500' : ''}">Mój Dzień: ${checked}/6</span>`
+          + ` · <span class="${levelClass}">Zadania ${formatMinutes(budget.taskMinutes)} + spotkania ${formatMinutes(budget.meetingMinutes)} = ${formatMinutes(budget.committed)} / 5 h</span>`;
       }
       const btn = document.getElementById('dayPlanApplyBtn');
       if (btn) btn.disabled = checked > MY_DAY_LIMIT;
