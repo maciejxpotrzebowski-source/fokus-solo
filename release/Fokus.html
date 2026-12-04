@@ -5252,7 +5252,7 @@
                       class="py-2.5 px-2.5 -mx-1 rounded-2xl flex items-center justify-between gap-3 cursor-pointer transition ${
                         isSelected ? 'bg-[#F5F5F7] dark:bg-[#2C2C2E]/80' : 'hover:bg-[#F5F5F7]/60 dark:hover:bg-[#2C2C2E]/40'
                       }">
-                      <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="flex items-center gap-2.5 min-w-0 flex-1">
                         <span class="w-1.5 h-1.5 rounded-full shrink-0 ${getUrgencyDotClass(eff.level)}"></span>
                         <span class="text-xs font-mono shrink-0 ${index === 0 ? 'font-semibold text-[#1D1D1F] dark:text-white' : 'text-zinc-400'}">
                           #${index + 1}
@@ -5261,10 +5261,10 @@
                           <div class="text-xs font-medium truncate ${isSelected ? 'text-[#1D1D1F] dark:text-white' : 'text-zinc-700 dark:text-zinc-200'}">
                             ${escapeHtml(t.title)}
                           </div>
-                          <div class="text-[11px] text-zinc-400 flex items-center gap-1 whitespace-nowrap">
+                          <div class="text-[11px] text-zinc-400 flex items-center gap-1 whitespace-nowrap min-w-0 overflow-hidden">
                             <span class="truncate min-w-0">${escapeHtml(person.canonicalName)}</span>
                             ${t.dueDate ? `<span class="shrink-0">·</span><span class="shrink-0">${renderDeadlineBadge(t)}</span>` : ''}
-                            <span class="shrink-0">· ${formatMinutes(t.estimatedMinutes)}</span>
+                            <span class="min-w-0 truncate">· ${formatMinutes(t.estimatedMinutes)}</span>
                           </div>
                           ${isWaitingRow ? `<div class="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 flex items-center gap-1 truncate">${icon('hourglass')} <span>Czekam na${followUp ? ' · <span class="' + (followOverdue ? 'text-rose-500' : '') + '">' + escapeHtml(formatDateShort(followUp)) + '</span>' : ''}</span></div>` : ''}
                         </div>
