@@ -135,19 +135,19 @@
       <div class="flex items-center gap-2 sm:gap-3">
         <nav class="flex items-center bg-black/[0.05] dark:bg-[#1C1C1E] p-1 rounded-full border border-transparent dark:border-[#2C2C2E] overflow-x-auto">
           <button onclick="switchView('DAY')" id="navBtn-DAY" title="Mój Dzień (Skrót: 1)" class="px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap">
-            Mój Dzień <span id="navBadge-DAY" class="ml-1 opacity-60 font-mono text-[11px]"></span>
+            Mój Dzień
           </button>
           <button onclick="switchView('MATRIX')" id="navBtn-MATRIX" title="Eisenhower (Skrót: 2)" class="px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap">
-            Eisenhower <span id="navBadge-MATRIX" class="ml-1 opacity-60 font-mono text-[11px]"></span>
+            Eisenhower
           </button>
           <button onclick="switchView('ALL_TASKS')" id="navBtn-ALL_TASKS" title="Wszystkie zadania (Skrót: 3)" class="px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap">
-            Wszystkie zadania <span id="navBadge-ALL_TASKS" class="ml-1 opacity-60 font-mono text-[11px]"></span>
+            Wszystkie zadania
           </button>
           <button onclick="switchView('CALENDAR')" id="navBtn-CALENDAR" title="Kalendarz (Skrót: 4)" class="px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap">
-            Kalendarz <span id="navBadge-CALENDAR" class="ml-1 opacity-60 font-mono text-[11px]"></span>
+            Kalendarz
           </button>
           <button onclick="switchView('WAITING')" id="navBtn-WAITING" title="Czekam na (Skrót: 5)" class="px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap">
-            Czekam na <span id="navBadge-WAITING" class="ml-1 opacity-60 font-mono text-[11px]"></span>
+            Czekam na
           </button>
           <button onclick="switchView('REPORTS')" id="navBtn-REPORTS" title="Raporty (Skrót: 6)" class="px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap">
             Raporty
@@ -916,7 +916,7 @@
         <div id="cpsTaskTitle" class="text-sm font-semibold text-zinc-800 dark:text-zinc-100"></div>
         <div id="cpsSubtitle" class="text-xs text-zinc-400 mt-0.5"></div>
       </div>
-      <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300" id="cpsOvertimeNotice">
+      <div class="text-xs text-zinc-500" id="cpsOvertimeNotice">
         <span data-icon="alert"></span> Stoper działał dłużej niż planowano (Overtime). Możesz skorygować zarejestrowany czas poniżej, aby nie zaburzać statystyk.
       </div>
       <div class="space-y-3">
@@ -2085,6 +2085,14 @@
       return 'NEUTRAL';
     }
 
+    // Wspólna formuła budżetu dnia (kafelek 02 i Plan dnia): estymacje zadań + spotkania względem progów ALPEN
+    function computeDayBudget(tasks, dailyCap) {
+      const taskMinutes = (tasks || []).reduce((acc, t) => acc + (parseInt(t && t.estimatedMinutes, 10) || 0), 0);
+      const meetingMinutes = (dailyCap && dailyCap.meetingMinutes) || 0;
+      const committed = taskMinutes + meetingMinutes;
+      return { taskMinutes, meetingMinutes, committed, level: getAlpenLevel(committed) };
+    }
+
     function getDailyCapacity(targetDateISO = getTodayISO()) {
       const baseBudget = 300; // 5 godzin czystego skupienia wg ALPEN
       const curYear = parseLocalDate(targetDateISO).getFullYear();
@@ -2781,7 +2789,7 @@
       const noticeEl = document.getElementById('cpsOvertimeNotice');
       if (noticeEl) {
         if (info.overtimeMinutes > 0) {
-          noticeEl.className = 'p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300';
+          noticeEl.className = 'text-xs text-zinc-500';
           noticeEl.innerHTML = icon('alert') + ' Stoper działał dłużej niż planowano (Overtime). Możesz skorygować zarejestrowany czas poniżej, aby nie zaburzać statystyk.';
           noticeEl.classList.remove('hidden');
         } else if (info.isManualAdjust) {
@@ -2809,7 +2817,6 @@
       const presetsEl = document.getElementById('cpsQuickPresets');
       if (presetsEl) {
         const presets = [
-          { label: `Plan (${info.plannedMinutes}m)`, val: info.plannedMinutes },
           { label: `Zmierzono (${info.totalMinutes}m)`, val: info.totalMinutes },
           { label: '15m', val: 15 },
           { label: '25m', val: 25 },
@@ -5128,33 +5135,6 @@
         }
       });
 
-      const myDayCount = getMyDayTasks().length;
-      const allActiveCount = db.tasks.filter(t => t.status !== 'DONE').length;
-      const waitingCount = db.tasks.filter(t => t.status === 'WAITING_FOR').length;
-      const todayCap = getDailyCapacity();
-
-      const badgeDay = document.getElementById('navBadge-DAY');
-      if (badgeDay) badgeDay.textContent = myDayCount;
-      const badgeAllTasks = document.getElementById('navBadge-ALL_TASKS');
-      if (badgeAllTasks) badgeAllTasks.textContent = db.tasks.length;
-      const badgeMatrix = document.getElementById('navBadge-MATRIX');
-      if (badgeMatrix) badgeMatrix.textContent = allActiveCount;
-      const badgeWaiting = document.getElementById('navBadge-WAITING');
-      if (badgeWaiting) {
-        const dueFollowUps = getDueFollowUps(db.tasks).length;
-        badgeWaiting.innerHTML = `${waitingCount}${dueFollowUps ? `<span class="text-rose-500 font-semibold" title="${dueFollowUps} przypomnień na dziś"> · ${dueFollowUps}</span>` : ''}`;
-      }
-      const badgeCalendar = document.getElementById('navBadge-CALENDAR');
-      if (badgeCalendar) {
-        if (todayCap.isDayOff) {
-          badgeCalendar.textContent = 'Wolne';
-        } else if (todayCap.meetingMinutes > 0) {
-          badgeCalendar.textContent = formatMinutes(todayCap.meetingMinutes);
-        } else {
-          badgeCalendar.textContent = '';
-        }
-      }
-
       const canvas = document.getElementById('mainCanvas');
       const prevScroll = canvas ? canvas.scrollTop : 0;
       if (db.activeView === 'DAY') {
@@ -5192,10 +5172,11 @@
       const activeTask = getActiveMyDayTask();
       // Budżet dnia ALPEN (suma estymacji zadań na dziś vs realny czas skupienia po odliczeniu spotkań)
       const dailyCap = getDailyCapacity(getTodayISO());
-      const totalEstMin = myDayTasks.reduce((acc, t) => acc + (parseInt(t.estimatedMinutes, 10) || 0), 0);
-      const totalCommitted = totalEstMin + dailyCap.meetingMinutes;
+      const dayBudget = computeDayBudget(myDayTasks, dailyCap);
+      const totalEstMin = dayBudget.taskMinutes;
+      const totalCommitted = dayBudget.committed;
       const alpenPct = dailyCap.baseBudget > 0 ? Math.min(100, Math.round((totalCommitted / dailyCap.baseBudget) * 100)) : 100;
-      const alpenBarColor = ({ ALARM: 'bg-rose-500', WARNING: 'bg-amber-400', NEUTRAL: 'bg-[#1D1D1F] dark:bg-white' })[getAlpenLevel(totalCommitted)];
+      const alpenBarColor = ({ ALARM: 'bg-rose-500', WARNING: 'bg-amber-400', NEUTRAL: 'bg-[#1D1D1F] dark:bg-white' })[dayBudget.level];
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full min-h-0 items-stretch fade-in">
@@ -5223,7 +5204,7 @@
               <div class="space-y-1.5 bg-[#F5F5F7] dark:bg-[#2C2C2E]/50 p-3 rounded-2xl shrink-0">
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-zinc-500 dark:text-zinc-400">Budżet dnia (ALPEN 5h)</span>
-                  <span class="font-mono font-medium ${({ ALARM: 'text-rose-500', WARNING: 'text-amber-500', NEUTRAL: '' })[getAlpenLevel(totalCommitted)]}">
+                  <span class="font-mono font-medium ${({ ALARM: 'text-rose-500', WARNING: 'text-amber-500', NEUTRAL: '' })[dayBudget.level]}">
                     ${dailyCap.isDayOff
                       ? `${icon('palm')} ${escapeHtml(dailyCap.dayOffReason)} (0h skupienia)`
                       : `Zadania: ${formatMinutes(totalEstMin)} · Spotkania: ${formatMinutes(dailyCap.meetingMinutes)} (Bufor: ${formatMinutes(Math.max(0, dailyCap.focusCapacity - totalEstMin))})`}
@@ -9150,6 +9131,15 @@
     // - każda zmiana trafia na początek auditLog (append-only, unshift).
     // Zwraca liczbę zarejestrowanych zmian.
     // =========================================================================
+    // Okno Dupochronu (kto zgłosił + powód) tylko przy zmianie terminu i włączeniu ASAP;
+    // pilność, ważność i wyłączenie ASAP idą od razu przez applyTaskPriorityChanges (wpis w auditLog zostaje)
+    function needsDupochronPrompt(t, changes) {
+      if (!t || !changes) return false;
+      const dueChanged = Object.prototype.hasOwnProperty.call(changes, 'dueDate') && (changes.dueDate || null) !== (t.dueDate || null);
+      const asapOn = Object.prototype.hasOwnProperty.call(changes, 'isAsap') && !!changes.isAsap && !t.isAsap;
+      return dueChanged || asapOn;
+    }
+
     function applyTaskPriorityChanges(t, changes, meta = {}) {
       if (!t) return 0;
       if (!Array.isArray(t.auditLog)) t.auditLog = [];
@@ -9310,6 +9300,13 @@
       if (!requireDb()) return;
       const t = db.tasks.find(x => x.id === taskId);
       if (!t) return;
+      if (!needsDupochronPrompt(t, { isAsap: !t.isAsap })) {
+        // Wyłączenie ASAP: bez okna, wpis trafia do Historii
+        applyTaskPriorityChanges(t, { isAsap: false }, {});
+        saveDatabase();
+        renderApp();
+        return;
+      }
       openDupochronModal(taskId, 'DEADLINE', { isAsap: !t.isAsap });
       dupochronContext.pendingFormChanges = false; // „Zamknij” = anuluj (to nie są zmiany z formularza)
     }
@@ -9892,9 +9889,13 @@
       });
       t.checklist = t.milestones;
 
-      const dueChanged = (t.dueDate || null) !== (dueDate || null);
-      if (dueChanged || normalizeUrgencyTag(t.urgencyTag) !== urgencyTag || normalizeImportance(t.importance) !== importance || !!t.isAsap !== isAsap) {
-        pendingDupochronPrefill = { taskId: t.id, prefill: { dueDate, urgencyTag, importance, isAsap } };
+      const formChanges = { dueDate, urgencyTag, importance, isAsap };
+      if (needsDupochronPrompt(t, formChanges)) {
+        // Termin lub włączenie ASAP: jedno okno obejmuje wszystkie zmiany z formularza
+        pendingDupochronPrefill = { taskId: t.id, prefill: formChanges };
+      } else {
+        // Pilność, ważność, wyłączenie ASAP: bez okna (wpis w auditLog)
+        applyTaskPriorityChanges(t, formChanges, {});
       }
       showToast('Zaktualizowano zadanie');
 
