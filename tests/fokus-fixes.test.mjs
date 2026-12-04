@@ -545,9 +545,9 @@ describe('Kalendarz: import pliku .ics', () => {
 });
 
 describe('Widoki zadań: domyślnie „Aktywne”, przycisk „Ustaw jako domyślny”', () => {
-  test('Jedyny widok wbudowany to „Aktywne” (bez „Wszystkie”)', () => {
+  test('Widoki wbudowane to „Aktywne” i „Czekam na” (bez „Wszystkie”)', () => {
     const f = loadFokus();
-    assert.deepEqual([...f.BUILTIN_TASK_VIEWS.map(v => v.name)], ['Aktywne']);
+    assert.deepEqual([...f.BUILTIN_TASK_VIEWS.map(v => v.name)], ['Aktywne', 'Czekam na']);
     assert.deepEqual([...f.BUILTIN_TASK_VIEWS[0].filters.status], ['TODO', 'IN_PROGRESS', 'WAITING_FOR']);
     assert.ok(!html.includes("name: 'Wszystkie'"));
   });

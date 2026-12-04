@@ -337,12 +337,12 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(lines.length >= 2000, `Oczekiwano >= 2000 linii, znaleziono ${lines.length}`);
     });
 
-    test('Fokus.html zawiera 6 zakładek w Segmented Control oraz Słowniki i Instrukcję w menu ustawień', () => {
+    test('Fokus.html zawiera 5 zakładek w Segmented Control oraz Słowniki i Instrukcję w menu ustawień', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
       assert.ok(content.includes('id="navBtn-DAY"'), 'Brak przycisku Mój Dzień');
       assert.ok(content.includes('id="navBtn-MATRIX"'), 'Brak przycisku Eisenhower');
       assert.ok(content.includes('id="navBtn-CALENDAR"'), 'Brak przycisku Kalendarz');
-      assert.ok(content.includes('id="navBtn-WAITING"'), 'Brak przycisku Czekam na');
+      assert.ok(!content.includes('id="navBtn-WAITING"'), 'Zakładka Czekam na została zastąpiona widokiem listy');
       assert.ok(content.includes('id="navBtn-REPORTS"'), 'Brak przycisku Raporty');
       assert.ok(content.includes('id="navBtn-DICTIONARIES"'), 'Brak przycisku Słowniki');
       assert.ok(content.includes('id="navBtn-GUIDE"'), 'Brak przycisku Instrukcja');
@@ -618,9 +618,9 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(content.includes('function closeCustomEstimateModal'), 'Brak funkcji closeCustomEstimateModal');
     });
 
-    test('Dwuklik na zadaniu w sekcji Czekam na otwiera edycję zadania', () => {
+    test('Dwuklik na zadaniu w liście (także w widoku Czekam na) otwiera edycję zadania', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
-      assert.ok(content.includes('ondblclick="openTaskModal(\'${w.id}\')"'), 'Brak obsługi dwukliku w sekcji Czekam na');
+      assert.ok(content.includes('ondblclick="openTaskModal(\'${t.id}\')"'), 'Brak obsługi dwukliku w liście zadań');
     });
 
     test('Powiększone minimalistyczne logo 5B Fokus CLI Prompt w nagłówku (znak zachęty > i migający kursor _)', () => {
@@ -676,19 +676,19 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.ok(content.includes('Komfortowy'), 'Brak etykiety Komfortowy');
     });
 
-    test('Przenumerowanie skrótów klawiszowych 1-8 dla wszystkich widoków oraz obsługa Esc', () => {
+    test('Przenumerowanie skrótów klawiszowych 1-7 dla wszystkich widoków oraz obsługa Esc', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
       assert.ok(content.includes("e.key === '1'") && content.includes("switchView('DAY')"), 'Brak skrótu 1 dla DAY');
       assert.ok(content.includes("e.key === '2'") && content.includes("switchView('MATRIX')"), 'Brak skrótu 2 dla MATRIX');
       assert.ok(content.includes("e.key === '3'") && content.includes("switchView('ALL_TASKS')"), 'Brak skrótu 3 dla ALL_TASKS');
       assert.ok(content.includes("e.key === '4'") && content.includes("switchView('CALENDAR')"), 'Brak skrótu 4 dla CALENDAR');
-      assert.ok(content.includes("e.key === '5'") && content.includes("switchView('WAITING')"), 'Brak skrótu 5 dla WAITING');
-      assert.ok(content.includes("e.key === '6'") && content.includes("switchView('REPORTS')"), 'Brak skrótu 6 dla REPORTS');
-      assert.ok(content.includes("e.key === '7'") && content.includes("switchView('DICTIONARIES')"), 'Brak skrótu 7 dla DICTIONARIES');
-      assert.ok(content.includes("e.key === '8'") && content.includes("switchView('GUIDE')"), 'Brak skrótu 8 dla GUIDE');
+      assert.ok(content.includes("e.key === '5'") && content.includes("switchView('REPORTS')"), 'Brak skrótu 5 dla REPORTS');
+      assert.ok(content.includes("e.key === '6'") && content.includes("switchView('DICTIONARIES')"), 'Brak skrótu 6 dla DICTIONARIES');
+      assert.ok(content.includes("e.key === '7'") && content.includes("switchView('GUIDE')"), 'Brak skrótu 7 dla GUIDE');
+      assert.ok(!content.includes("e.key === '8'"), 'Skrót 8 nie istnieje');
       assert.ok(content.includes("title=\"Mój Dzień (Skrót: 1)\""), 'Brak tooltipu ze skrótem 1');
       assert.ok(content.includes("title=\"Wszystkie zadania (Skrót: 3)\""), 'Brak tooltipu ze skrótem 3');
-      assert.ok(content.includes("title=\"Instrukcja (Skrót: 8)\"") || content.includes("Skrót: 8"), 'Brak tooltipu ze skrótem 8');
+      assert.ok(content.includes("title=\"Raporty (Skrót: 5)\""), 'Brak tooltipu ze skrótem 5');
     });
 
     test('Sortowanie dat z terminami pustymi zawsze na końcu listy (asc i desc)', () => {
