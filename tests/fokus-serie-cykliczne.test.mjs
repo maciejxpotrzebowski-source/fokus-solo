@@ -150,3 +150,17 @@ describe('computeSeriesReport', () => {
     assert.equal(r[1].avgExtra, 20);
   });
 });
+
+describe('seri: odmiana liczebnikow (pluralPl)', () => {
+  test('seri: cykl/cykle/cykli i dodatkowy/dodatkowe/dodatkowych dla 0,1,2,4,5,12,14,22,25', () => {
+    const { api } = setup([]);
+    const cykl = n => api.pluralPl(n, 'cykl', 'cykle', 'cykli');
+    const dod = n => api.pluralPl(n, 'dodatkowy', 'dodatkowe', 'dodatkowych');
+    const oczekiwane = { 0: ['cykli', 'dodatkowych'], 1: ['cykl', 'dodatkowy'], 2: ['cykle', 'dodatkowe'], 4: ['cykle', 'dodatkowe'],
+      5: ['cykli', 'dodatkowych'], 12: ['cykli', 'dodatkowych'], 14: ['cykli', 'dodatkowych'], 22: ['cykle', 'dodatkowe'], 25: ['cykli', 'dodatkowych'] };
+    for (const [n, [c, d]] of Object.entries(oczekiwane)) {
+      assert.equal(cykl(Number(n)), c, `cykl ${n}`);
+      assert.equal(dod(Number(n)), d, `dodatkowy ${n}`);
+    }
+  });
+});
