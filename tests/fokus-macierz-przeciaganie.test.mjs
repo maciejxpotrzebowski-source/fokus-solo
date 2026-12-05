@@ -37,3 +37,19 @@ describe('getAttributeChangesForQuadrant', () => {
     assert.deepEqual({ ...api.getAttributeChangesForQuadrant(mk('URGENT', 'IMPORTANT'), 7) }, {});
   });
 });
+
+describe('dropRemovesAsap', () => {
+  test('ASAP do cwiartek niepilnych (2, 4) wylacza ASAP', () => {
+    const t = mk('URGENT', 'IMPORTANT', true);
+    assert.equal(api.dropRemovesAsap(t, 2), true);
+    assert.equal(api.dropRemovesAsap(t, 4), true);
+  });
+  test('ASAP do cwiartek pilnych (1, 3) nie pyta', () => {
+    const t = mk('URGENT', 'IMPORTANT', true);
+    assert.equal(api.dropRemovesAsap(t, 3), false);
+    assert.equal(api.dropRemovesAsap(t, 1), false);
+  });
+  test('zadanie bez ASAP nigdy nie pyta', () => {
+    for (const q of [1, 2, 3, 4]) assert.equal(api.dropRemovesAsap(mk('URGENT', 'IMPORTANT'), q), false);
+  });
+});
