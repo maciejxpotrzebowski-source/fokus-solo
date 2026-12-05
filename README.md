@@ -1,6 +1,6 @@
 # FOKUS SOLO (Soft Bento Edition) — Wersja 4.2
 
-[![Testy Jednostkowe](https://img.shields.io/badge/Testy-162%2F162%20Pass-emerald)](./tests/)
+[![Testy Jednostkowe](https://img.shields.io/badge/Testy-186%2F186%20Pass-emerald)](./tests/)
 [![Wersja](https://img.shields.io/badge/Wersja-4.2--bento--solo-blue)](./release/INSTRUKCJA_WDROZENIA.md)
 [![Architektura](https://img.shields.io/badge/Architektura-Local--First%20%C2%B7%20Zero--Admin%20IT-purple)](./CLAUDE.md)
 
@@ -16,7 +16,6 @@ Folder projektu został zorganizowany w przejrzysty, modułowy sposób bez luźn
 Fokus/
 ├── release/                        # 🚀 AKTUALNA WERSJA PRODUKCYJNA
 │   ├── Fokus.html                  # Gotowa aplikacja produkcyjna (pojedynczy plik HTML)
-│   ├── fokus-migracja-statusow.html # Tymczasowe narzędzie: stare statusy → Pilne/Niepilne + ASAP, Ważne/Nieważne
 │   └── INSTRUKCJA_WDROZENIA.md     # Pełny opis zmian (Changelog v4.2) oraz instrukcja wdrożenia
 │
 ├── tests/                          # 🧪 ZAUTOMATYZOWANY PAKIET TESTÓW (npm test)
@@ -65,4 +64,4 @@ W terminalu w głównym folderze projektu wpisz:
 npm test
 ```
 
-Wynik: **162/162 testów zielonych (100% pass)**.
+Wynik: **186/186 testów zielonych (100% pass)**.
