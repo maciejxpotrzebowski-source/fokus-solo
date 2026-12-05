@@ -341,24 +341,15 @@ describe('Kalendarz: pełne kwadranse', () => {
   });
 });
 
-describe('Narzędzie migracji statusów (release/fokus-migracja-statusow.html)', () => {
-  const toolPath = new URL('../release/fokus-migracja-statusow.html', import.meta.url);
-  const tool = fs.readFileSync(toolPath, 'utf-8');
-
-  test('Mapowanie w narzędziu jest identyczne z mapowaniem w aplikacji', () => {
+describe('Stare wartości pilności i ważności (mapowanie przy wczytaniu)', () => {
+  test('Stare wartości są mapowane bez zmiany kwadrantu', () => {
     const f = loadFokus();
     for (const [old, expected] of Object.entries({ ASAP: 'URGENT', HIGH: 'URGENT', NORMAL: 'NOT_URGENT', LAST: 'NOT_URGENT' })) {
-      assert.ok(tool.includes(`${old}: '${expected}'`), `Narzędzie: ${old} → ${expected}`);
       assert.equal(f.normalizeUrgencyTag(old), expected);
     }
     for (const [old, expected] of Object.entries({ CRITICAL: 'IMPORTANT', HIGH: 'IMPORTANT', NORMAL: 'NOT_IMPORTANT', LOW: 'NOT_IMPORTANT' })) {
-      assert.ok(tool.includes(`${old}: '${expected}'`), `Narzędzie: ${old} → ${expected}`);
       assert.equal(f.normalizeImportance(old), expected);
     }
-  });
-
-  test('Narzędzie nie modyfikuje historii zmian (auditLog)', () => {
-    assert.ok(!/auditLog\s*=/.test(tool), 'Narzędzie nie może nadpisywać auditLog');
   });
 
   test('Baza demo jest już w nowym formacie', () => {

@@ -39,7 +39,6 @@ Jednoosobowa aplikacja do planowania pracy analityka (Ivy Lee, Eisenhower, ALPEN
 - `release/fokus-db-demo.json` – baza demonstracyjna (fikcyjne dane, używana w testach). Aplikacja zapisuje do niej
   przy każdej zmianie, więc po uruchomieniu aplikacji lub testów przywracaj ją bez pytania (`git restore release/fokus-db-demo.json`).
   Do prób na żywo używaj kopii spoza `release/`.
-- `release/fokus-migracja-statusow.html` – tymczasowy konwerter starych statusów; do usunięcia, gdy Maciek przekonwertuje bazę na drugim komputerze
 - `release/INSTRUKCJA_WDROZENIA.md` – changelog i instrukcja wdrożenia
 - `scripts/` + `tailwind.config.cjs` – kompilacja stylów
 - Testy: `tests/*.test.mjs` (`node:test`); `tests/load-fokus.mjs` wczytuje prawdziwe funkcje z `release/Fokus.html` przez `vm` — nie kopiujemy logiki do testów
@@ -94,7 +93,7 @@ System **FOKUS SOLO** nie jest zwykłą listą „to-do”. Opiera się na konse
 * **Termin nie zmienia atrybutów.** `dueDate` służy tylko do odliczania w dniach roboczych (`getDeadlineInfo()` — pomija weekendy, polskie święta i urlopy): szary > 3 dni rob., bursztynowy 2–3 dni, czerwony dziś / jutro / po terminie. Odliczanie pokazujemy na liście „Wszystkie zadania” (z sortowaniem i filtrem), w macierzy i w „Czekam na”.
 * **ASAP:** samo oznaczenie (czerwona kropka, pierwsze miejsce w kwadrancie) — nie przenosi zadania do „Mój Dzień”. Można je włączyć i wyłączyć w każdym zadaniu; włączenie ASAP idzie przez Dupochron (kto zgłosił + powód, można pominąć), wyłączenie bez okna (wpis w `auditLog` zostaje); zmiana jest widoczna w Raportach (liczba ASAP, czas na ASAP, „Kto zgłasza ASAP”).
 * **Zakaz:** Nie wolno wprowadzać „ręcznego przypisywania kwadrantu” w oderwaniu od atrybutów. Zmiana kwadrantu = zmiana `urgencyTag`, `importance` lub `isAsap`, wyłącznie przez `applyTaskPriorityChanges()` (wpis w `auditLog`). Kwadrant można zmienić także przeciągnięciem zadania do innej ćwiartki w macierzy (`getAttributeChangesForQuadrant` zamienia ćwiartkę na zmiany atrybutów; przeciągnięcie zadania ASAP do niepilnych pyta, czy wyłączyć ASAP — „Zostaw” nic nie zmienia; między ćwiartkami pilnymi I ↔ III ASAP zostaje bez pytania), a kliknięcie kropki pilności w macierzy przełącza ASAP.
-* **Stare wartości** (`ASAP/HIGH/NORMAL/LAST`, `CRITICAL/HIGH/NORMAL/LOW`) są mapowane przy wczytaniu (`normalizeTask`) tak, by kwadrant się nie zmienił; stare ASAP → `isAsap: true` + Pilne. Wpisy historii zachowują stare wartości i są tylko tłumaczone przy wyświetlaniu (`formatAuditValue`). Jednorazowe narzędzie: `release/fokus-migracja-statusow.html`.
+* **Stare wartości** (`ASAP/HIGH/NORMAL/LAST`, `CRITICAL/HIGH/NORMAL/LOW`) są mapowane przy wczytaniu (`normalizeTask`) tak, by kwadrant się nie zmienił; stare ASAP → `isAsap: true` + Pilne. Wpisy historii zachowują stare wartości i są tylko tłumaczone przy wyświetlaniu (`formatAuditValue`).
 
 ### 1.4. Efekt Goal-Gradient (Płaska Checklista Kroków Milowych)
 * **Status:** efekt goal-gradient ma oparcie w badaniach (przyspieszenie w miarę zbliżania się do celu); zastosowanie do checklisty kroków to analogia, a liczba 3–5 kroków to konwencja.
@@ -178,7 +177,7 @@ Zgodnie z założeniem: **na ten moment aplikacja jest w $100\%$ narzędziem jed
 
 ## 5. Zautomatyzowany Pakiet Testów Jednostkowych i Integralności (`npm test`)
 
-Projekt posiada kompletny pakiet 187 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
+Projekt posiada kompletny pakiet 186 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
 1. **Macierz Eisenhowera i odliczanie terminu:** kwadrant tylko z atrybutów (Pilne/Niepilne + ASAP, Ważne/Nieważne), mapowanie starych wartości bez zmiany kwadrantu, odliczanie w dniach roboczych (piątek → poniedziałek = 1 dzień rob., urlopy i święta pominięte, „po terminie N dni rob.”).
 2. **Limit Ivy Lee:** gwarancja, że na liście `Mój Dzień` nigdy nie znajdzie się więcej niż 6 zadań (aktywnych i „Czekam na”; zarówno przy dodawaniu z macierzy, z modala, jak i przy odblokowywaniu), z wyjątkiem zadań ASAP, które można dodać ponad limit.
 3. **Metoda ALPEN & Kalendarz Zasobów:** progi kolorystyczne sumy estymacji ($\le 240\text{ min}$ neutralny, $241-300\text{ min}$ bursztynowy, $> 300\text{ min}$ czerwony alarm) oraz pomniejszanie dostępnego skupienia przez spotkania i urlopy.
@@ -187,7 +186,7 @@ Projekt posiada kompletny pakiet 187 testów wbudowany w `node:test` (uruchamian
 6. **Wyszukiwarka aliasów słownikowych:** poprawne mapowanie skrótów i aliasów na kanoniczne `id` osoby.
 7. **Cykliczność SOP:** bezpieczne wyliczanie kolejnego terminu bez błędów strefy czasowej (UTC shift).
 8. **Integralność widoków i kontrolek:** obecność 5 zakładek w Segmented Control (`Mój Dzień`, `Eisenhower`, `Wszystkie zadania`, `Kalendarz`, `Raporty`; brak `navBtn-WAITING`), wbudowanego widoku `builtin_waiting` („Czekam na”) i sortowania po dacie przypomnienia, pozycji `Słowniki` i `Instrukcja` w menu ustawień (⚙️) oraz modala kalendarza `calendarEventModal`.
-9. **Bezpieczne migracje schematu:** kompatybilność z kluczami v3 (`peopleDictionary`, `timeSessions`, `waitingFor` obiektowe vs płaskie), automatyczna inicjalizacja `calendarEvents` i `savedTaskViews`, zgodność narzędzia `fokus-migracja-statusow.html` z mapowaniem w aplikacji.
+9. **Bezpieczne migracje schematu:** kompatybilność z kluczami v3 (`peopleDictionary`, `timeSessions`, `waitingFor` obiektowe vs płaskie), automatyczna inicjalizacja `calendarEvents` i `savedTaskViews`, mapowanie starych wartości pilności i ważności bez zmiany kwadrantu.
 10. **Testy na prawdziwym kodzie:** funkcje domenowe (pilność, terminy, tworzenie zadań, filtry, okresy raportów, kwadranse w kalendarzu) są wczytywane bezpośrednio z `release/Fokus.html` (`tests/load-fokus.mjs`), a nie kopiowane do testów.
 
 ---
