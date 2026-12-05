@@ -9,7 +9,7 @@
 
 ## 0h. Aktualizacja (grudzień 2026): macierz — przeciąganie i ASAP pod kropką
 
-* **Przeciąganie:** zadanie w macierzy Eisenhowera przeciągasz do innej ćwiartki; aplikacja zmienia atrybuty (pilność, ważność), a nie „kwadrant”. Przejście do ćwiartek niepilnych zdejmuje ASAP. Zmiana bez okna, wpis trafia do Historii.
+* **Przeciąganie:** zadanie w macierzy Eisenhowera przeciągasz do innej ćwiartki; aplikacja zmienia atrybuty (pilność, ważność), a nie „kwadrant”. Zadanie ASAP przeciągnięte do ćwiartek niepilnych (II, IV): aplikacja pyta „To zadanie ASAP” — „Wyłącz ASAP i przenieś” albo „Zostaw” (nic się nie zmienia). Między ćwiartkami pilnymi (I, III) ASAP zostaje bez pytania. Zmiana bez okna Dupochronu, wpis trafia do Historii.
 * **Kropka pilności** na karcie przełącza ASAP: włączenie otwiera okno „kto zgłasza”, wyłączenie działa od razu.
 
 ## 0g. Aktualizacja (grudzień 2026): serie zadań cyklicznych i dodatkowe cykle
