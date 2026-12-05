@@ -2230,6 +2230,12 @@
       return changes;
     }
 
+    // Czy upuszczenie zadania w ćwiartce wyłączy ASAP (ASAP jest zawsze pilne, więc dotyczy tylko ćwiartek niepilnych 2 i 4)
+    function dropRemovesAsap(task, targetQuadrant) {
+      const target = Number(targetQuadrant);
+      return !!(task && task.isAsap) && (target === 2 || target === 4);
+    }
+
     // Odliczanie do terminu w dniach roboczych (święta, weekendy, urlopy) — tylko wizualizacja
     // tone: 'overdue' | 'critical' (≤1 dzień rob.) | 'soon' (2–3) | 'later' (>3) | 'closed' | 'none'
     function getDeadlineInfo(task, todayISO = getTodayISO(), freeDays = null) {
@@ -5739,7 +5745,8 @@
       if (ev.currentTarget.contains(ev.relatedTarget)) return;
       ev.currentTarget.classList.remove('ring-2', 'ring-black/10', 'dark:ring-white/20');
     }
-    function matrixDrop(ev, quadrant) {
+    const MATRIX_QUADRANT_NAMES = { 1: 'I · Zrób dziś', 2: 'II · Zaplanuj', 3: 'III · Operacyjne', 4: 'IV · Parking' };
+    async function matrixDrop(ev, quadrant) {
       ev.preventDefault();
       const taskId = matrixDragTaskId || (ev.dataTransfer && ev.dataTransfer.getData('text/plain'));
       matrixDragEnd();
@@ -5748,6 +5755,10 @@
       if (!t) return;
       const changes = getAttributeChangesForQuadrant(t, quadrant);
       if (!Object.keys(changes).length) return;
+      if (dropRemovesAsap(t, quadrant)) {
+        const ok = await fokusConfirm(`Zadanie ASAP jest zawsze pilne. Przeniesienie do „${MATRIX_QUADRANT_NAMES[quadrant] || quadrant}” wyłączy ASAP.`, { title: 'To zadanie ASAP', confirmLabel: 'Wyłącz ASAP i przenieś', cancelLabel: 'Zostaw' });
+        if (!ok) return;
+      }
       applyTaskPriorityChanges(t, changes, {});
       saveDatabase();
       renderApp();
