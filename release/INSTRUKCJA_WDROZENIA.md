@@ -7,6 +7,14 @@
 
 ---
 
+## 0i. Aktualizacja (grudzień 2026): cele kwartalne
+
+* **Słowniki → „Cele kwartalne”:** dodajesz cel (nazwa + kwartał rozpoczęcia, domyślnie bieżący). Cele są opisowe, bez miar liczbowych. Aktywne są pogrupowane po kwartale; zamknięte (zrealizowany / niezrealizowany) są w zwijanym „Zamknięte (N)”.
+* **Cel w zadaniu:** jedno zadanie ma najwyżej jeden cel (opcjonalne `goalId`). Pole „Cel” jest w formularzu zadania i w okienku PiP; zamknięty cel znika z wyboru, ale zostaje w edycji zadania, które go ma. Zmiana celu trafia do Historii zmian (bez okna Dupochronu). Cel widać przy zadaniu na liście i w Kafelku 01; kliknięcie otwiera kartę celu. Filtr „Cel” działa w liście i macierzy (także w zapisanych widokach).
+* **Karta celu:** nazwa, kwartał, status, notatki z autozapisem, lista zadań celu i łączny czas. „Usuń cel” jest tylko dla celu bez zadań; w przeciwnym razie cel można tylko zamknąć.
+* **Raporty:** zwijana sekcja „Cele” (respektuje wybrany okres): ukończone zadania i czas pracy przy każdym celu; kliknięcie nazwy otwiera kartę celu.
+* Baza bez pola `goals` działa bez zmian (nowa, opcjonalna tablica).
+
 ## 0h. Aktualizacja (grudzień 2026): macierz — przeciąganie i ASAP pod kropką
 
 * **Przeciąganie:** zadanie w macierzy Eisenhowera przeciągasz do innej ćwiartki; aplikacja zmienia atrybuty (pilność, ważność), a nie „kwadrant”. Zadanie ASAP przeciągnięte do ćwiartek niepilnych (II, IV): aplikacja pyta „To zadanie ASAP” — „Wyłącz ASAP i przenieś” albo „Zostaw” (nic się nie zmienia). Między ćwiartkami pilnymi (I, III) ASAP zostaje bez pytania. Zmiana bez okna Dupochronu, wpis trafia do Historii.
