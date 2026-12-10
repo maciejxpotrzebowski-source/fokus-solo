@@ -11,7 +11,7 @@ export const htmlPath = path.resolve(__dirname, '../release/Fokus.html');
 const FUNCTIONS = [
   'formatLocalYMD', 'parseLocalDate', 'getPolishHolidayDetails', 'isHoliday',
   'getFirstWorkdayOfMonth', 'getLastWorkdayOfMonth', 'getCombinedFreeDays', 'countBusinessDays',
-  'isCalendarEventActiveOnDate', 'getDailyCapacity', 'computeNextRecurrenceDate', 'generateId',
+  'isCalendarEventActiveOnDate', 'skipCalendarOccurrence', 'splitCalendarSeries', 'computeMeetingMinutes', 'wasTaskAsapAt', 'getDailyCapacity', 'computeNextRecurrenceDate', 'generateId',
   'applyTaskPriorityChanges', 'createTask', 'getMyDayTasks', 'parseMilestoneLine',
   'getTaskPriority', 'normalizeUrgencyTag', 'normalizeImportance', 'getUrgencyLabel', 'getImportanceLabel',
   'getDeadlineInfo', 'formatDateShort', 'getAsapMarks', 'formatAuditValue', 'buildRecurrenceRule', 'buildWaitingFor',
