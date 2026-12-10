@@ -7103,26 +7103,20 @@
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
             <div class="bento-card !p-6 space-y-1" id="reportDoneTile">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Wykonane zadania</span>
-              <div class="flex items-baseline gap-2 flex-wrap">
-                <span class="text-3xl font-semibold tracking-tight font-mono">${completedTasks.length}</span>
-                <span class="text-xs text-zinc-400 inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>w tym ASAP: <span class="font-mono">${completedAsapCount}</span></span></span>
-              </div>
+              <div class="text-3xl font-semibold tracking-tight font-mono">${completedTasks.length}</div>
+              <div class="text-xs text-zinc-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>w tym ASAP: <span class="font-mono">${completedAsapCount}</span></span></div>
               <div class="text-xs text-zinc-400">Zgłoszone ASAP: <span class="font-mono">${asapTasksInPeriod.length}</span> · w puli: <span class="font-mono">${db.tasks.filter(t => t.status !== 'DONE').length}</span></div>
             </div>
             <div class="bento-card !p-6 space-y-1" id="reportFocusTile">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Czas w skupieniu</span>
-              <div class="flex items-baseline gap-2 flex-wrap">
-                <span class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(totalMinutes)}</span>
-                <span class="text-xs text-zinc-400 inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>w tym ASAP: <span class="font-mono">${formatMinutes(asapMinutes)}</span> (<span class="font-mono">${asapPct}%</span>)</span></span>
-              </div>
+              <div class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(totalMinutes)}</div>
+              <div class="text-xs text-zinc-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>w tym ASAP: <span class="font-mono">${formatMinutes(asapMinutes)}</span> (<span class="font-mono">${asapPct}%</span>)</span></div>
               <div class="text-xs text-zinc-400">${totalSessions} sesji · śr. ${avgSession}m / sesję</div>
             </div>
             <div class="bento-card !p-6 space-y-1" id="reportWorkTile">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Czas pracy razem</span>
-              <div class="flex items-baseline gap-2 flex-wrap">
-                <span class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(totalMinutes + meetingMinutes)}</span>
-                <span class="text-xs text-zinc-400">w tym spotkania: <span class="font-mono">${formatMinutes(meetingMinutes)}</span></span>
-              </div>
+              <div class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(totalMinutes + meetingMinutes)}</div>
+              <div class="text-xs text-zinc-400">w tym spotkania: <span class="font-mono">${formatMinutes(meetingMinutes)}</span></div>
               <div class="text-xs text-zinc-400">Skupienie + spotkania wg kalendarza</div>
             </div>
             <div class="bento-card !p-6 space-y-1">
