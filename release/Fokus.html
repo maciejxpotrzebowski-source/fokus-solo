@@ -2133,7 +2133,7 @@
       const prev = parseLocalDate(fromISO);
       prev.setDate(prev.getDate() - 1);
       const skipped = Array.isArray(evt.skippedDates) ? evt.skippedDates : [];
-      const next = { ...evt, ...fields, id: newId };
+      const next = { ...evt, dateISO: fromISO, ...fields, id: newId };
       delete next.icsUid;
       const futureSkipped = skipped.filter(d => d >= fromISO);
       if (futureSkipped.length) next.skippedDates = futureSkipped;
