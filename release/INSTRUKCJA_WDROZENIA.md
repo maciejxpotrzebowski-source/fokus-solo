@@ -7,6 +7,16 @@
 
 ---
 
+## 0k. Aktualizacja (grudzień 2026): spotkania cykliczne i czas spotkań w raportach
+
+* **Pojedyncze spotkanie w serii:** kliknięcie wystąpienia w Kalendarzu otwiera je z datą tego dnia. Przy zapisie wybierasz „Tylko to spotkanie” (reszta serii bez zmian) albo „Całą serię (od tego dnia)”; podobnie przy usuwaniu (odwołanie). Wcześniejsze spotkania serii zostają bez zmian, więc stare raporty się nie przepisują. Odwołane spotkanie znika z siatki i przestaje pomniejszać budżet dnia.
+* **Raporty:** nowy kafelek „Spotkania” (czas wg kalendarza w wybranym okresie, do dziś; to plan, nie pomiar) z sumą razem ze skupieniem.
+* **Czas na ASAP:** liczy pracę nad zadaniem tylko wtedy, gdy zadanie było ASAP w chwili tej pracy (wg historii oznaczeń); kafelek mówi, że to część czasu w skupieniu.
+* **Dane:** nowe, opcjonalne pola zdarzeń kalendarza `skippedDates` i `seriesEventId`; stare bazy działają bez zmian.
+* **Uwaga:** seria z importu .ics podzielona „Całą serią” dostanie przy ponownym imporcie z powrotem pełny zakres dat.
+
+---
+
 ## 0j. Aktualizacja (grudzień 2026): lista zadań i Kafelek 01
 
 * **Menu ••• na liście:** w ukończonych i porzuconych zadaniach menu jest teraz nieprzezroczyste i klikalne, więc działają „Przywróć do pracy” i „Zrób dodatkowy cykl”. Wygląd wyblakłych wierszy się nie zmienił.
