@@ -7,6 +7,15 @@
 
 ---
 
+## 0j. Aktualizacja (grudzień 2026): lista zadań i Kafelek 01
+
+* **Menu ••• na liście:** w ukończonych i porzuconych zadaniach menu jest teraz nieprzezroczyste i klikalne, więc działają „Przywróć do pracy” i „Zrób dodatkowy cykl”. Wygląd wyblakłych wierszy się nie zmienił.
+* **Filtr „Cykliczność”:** lista i macierz można zawęzić do zadań cyklicznych (także cykli dodatkowych) albo jednorazowych. Stare zapisane widoki działają bez zmian.
+* **Widok „Cykliczne”:** nowy widok wbudowany z aktywnymi zadaniami cyklicznymi; nieaktywne zobaczysz, zmieniając filtr statusu.
+* **Kafelek 01:** przyciski akcji (Czekam na kogoś / Odblokuj, Zdejmij z dziś, Edytuj, Ukończ zadanie) są teraz pod tytułem i metadanymi, nad zakładkami „Kroki i Notatki” / „Historia zmian”.
+
+---
+
 ## 0i. Aktualizacja (grudzień 2026): cele kwartalne
 
 * **Słowniki → „Cele kwartalne”:** dodajesz cel (nazwa + kwartał rozpoczęcia, domyślnie bieżący). Cele są opisowe, bez miar liczbowych. Aktywne są pogrupowane po kwartale; zamknięte (zrealizowany / niezrealizowany) są w zwijanym „Zamknięte (N)”.
