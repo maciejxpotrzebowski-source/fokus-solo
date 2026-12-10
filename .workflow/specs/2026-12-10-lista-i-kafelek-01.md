@@ -1,6 +1,6 @@
 ---
 id: 2026-12-10-lista-i-kafelek-01
-status: w realizacji            # szkic | zatwierdzona | w realizacji | zaliczona | do poprawy | zablokowana
+status: zaliczona            # szkic | zatwierdzona | w realizacji | zaliczona | do poprawy | zablokowana
 wrazliwa: nie            # tak → plik w .workflow/private/specs/, neutralne commity
 typ-testu: trwaly        # trwaly (nowy test w repozytorium) | jednorazowy (sprawdzenie bez testu)
 galaz: zadanie/2026-12-10-lista-i-kafelek-01
