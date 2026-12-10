@@ -735,6 +735,8 @@
       </div>
 
       <input type="hidden" id="cemEventId" />
+      <input type="hidden" id="cemOccurrenceISO" value="" />
+      <p id="cemOccurrenceNote" class="hidden text-xs text-zinc-400 -mt-2"></p>
       <input type="hidden" id="cemType" value="MEETING" />
 
       <!-- Typ zdarzenia -->
@@ -1630,6 +1632,13 @@
         data.calendarEvents = JSON.parse(JSON.stringify(DEFAULT_DB.calendarEvents || []));
       }
 
+      // Wyjątki w serii spotkań (opcjonalne): tylko tablica dat RRRR-MM-DD, pola nie dopisujemy zdarzeniom, które go nie mają
+      data.calendarEvents.forEach(e => {
+        if (!e || typeof e !== 'object' || !('skippedDates' in e)) return;
+        if (!Array.isArray(e.skippedDates)) delete e.skippedDates;
+        else e.skippedDates = e.skippedDates.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d));
+      });
+
       data.tasks = (data.tasks || []).map(normalizeTask);
       backfillSeriesIds(data.tasks);
       data.peopleDictionary = data.people;
@@ -2071,6 +2080,8 @@
         return e.dateISO === targetDateISO;
       }
 
+      // Odwołane albo przeniesione wystąpienie serii
+      if (Array.isArray(e.skippedDates) && e.skippedDates.includes(targetDateISO)) return false;
       // Cykliczne zdarzenie obowiązuje od daty początkowej
       if (targetDateISO < e.dateISO) return false;
       // Jeśli ustawiono datę zakończenia cyklu
@@ -2106,6 +2117,69 @@
       }
 
       return e.dateISO === targetDateISO;
+    }
+
+    // Odwołanie / przeniesienie pojedynczego wystąpienia serii (data trafia do skippedDates, bez duplikatów, posortowana)
+    function skipCalendarOccurrence(evt, dateISO) {
+      const list = Array.isArray(evt.skippedDates) ? evt.skippedDates.slice() : [];
+      if (!list.includes(dateISO)) list.push(dateISO);
+      list.sort();
+      evt.skippedDates = list;
+      return evt;
+    }
+
+    // Podział serii od wystąpienia w przód: stara seria kończy się dzień przed fromISO, nowa dostaje pola z `fields`
+    function splitCalendarSeries(evt, fromISO, fields, newId) {
+      const prev = parseLocalDate(fromISO);
+      prev.setDate(prev.getDate() - 1);
+      const skipped = Array.isArray(evt.skippedDates) ? evt.skippedDates : [];
+      const next = { ...evt, ...fields, id: newId };
+      delete next.icsUid;
+      const futureSkipped = skipped.filter(d => d >= fromISO);
+      if (futureSkipped.length) next.skippedDates = futureSkipped;
+      else delete next.skippedDates;
+      if (skipped.length) {
+        const pastSkipped = skipped.filter(d => d < fromISO);
+        if (pastSkipped.length) evt.skippedDates = pastSkipped;
+        else delete evt.skippedDates;
+      }
+      evt.endDateISO = formatLocalYMD(prev);
+      return next;
+    }
+
+    // Czas spotkań z kalendarza (plan, nie pomiar) w okresie; dni po todayISO się nie liczą
+    function computeMeetingMinutes(fromISO, toISO, todayISO) {
+      let from = fromISO;
+      if (!from) {
+        const dates = ((typeof db !== 'undefined' && Array.isArray(db.calendarEvents)) ? db.calendarEvents : [])
+          .filter(e => e && e.type !== 'VACATION' && e.dateISO).map(e => e.dateISO).sort();
+        if (!dates.length) return 0;
+        from = dates[0];
+      }
+      let to = toISO && toISO < todayISO ? toISO : todayISO;
+      if (!to || from > to) return 0;
+      let total = 0;
+      const cur = parseLocalDate(from);
+      const end = parseLocalDate(to);
+      while (cur <= end) {
+        total += getDailyCapacity(formatLocalYMD(cur)).meetingMinutes || 0;
+        cur.setDate(cur.getDate() + 1);
+      }
+      return total;
+    }
+
+    // Czy zadanie było ASAP w danej chwili (wg wpisów ASAP_SET / ASAP_CLEARED w historii)
+    function wasTaskAsapAt(task, when) {
+      const marks = (task.auditLog || [])
+        .filter(l => l && (l.changeType === 'ASAP_SET' || l.changeType === 'ASAP_CLEARED') && l.timestamp)
+        .map(l => ({ type: l.changeType, ts: new Date(l.timestamp).getTime() }))
+        .sort((a, b) => a.ts - b.ts);
+      if (!marks.length) return !!task.isAsap;
+      const w = typeof when === 'number' ? when : new Date(when).getTime();
+      let state = null;
+      marks.forEach(m => { if (m.ts <= w) state = m.type === 'ASAP_SET'; });
+      if (state === null) return marks[0].type === 'ASAP_CLEARED';
+      return state;
     }
 
     // Strażnik 1.2: progi ALPEN — ≤240 neutralny, 241–300 ostrzeżenie, >300 alarm
@@ -6920,8 +6994,15 @@
       const asapMarksInPeriod = getAsapMarks(db.tasks).filter(m => m.timestamp && isDateInSelectedPeriod(m.timestamp));
       const asapTasksInPeriod = [...new Map(asapMarksInPeriod.map(m => [m.task.id, m.task])).values()];
       const asapDoneCount = asapTasksInPeriod.filter(t => t.status === 'DONE').length;
-      const asapTaskIds = new Set(db.tasks.filter(t => t.isAsap).map(t => t.id));
-      const asapMinutes = periodLogs.filter(l => asapTaskIds.has(l.taskId)).reduce((a, l) => a + (l.totalMinutes || l.durationMinutes || 0), 0);
+      const taskById = new Map(db.tasks.map(t => [t.id, t]));
+      const asapMinutes = periodLogs.filter(l => {
+        const task = taskById.get(l.taskId);
+        if (!task) return false;
+        const day = l.date || l.dateISO;
+        const when = l.startedAt || l.startedAtISO || (day ? day + 'T12:00:00' : '');
+        return !!when && wasTaskAsapAt(task, when);
+      }).reduce((a, l) => a + (l.totalMinutes || l.durationMinutes || 0), 0);
+      const meetingMinutes = computeMeetingMinutes(reportRange.from, reportRange.to, todayISO);
       const asapPct = totalMinutes > 0 ? Math.round((asapMinutes / totalMinutes) * 100) : 0;
       const asapByPersonMap = new Map();
       asapMarksInPeriod.forEach(m => {
@@ -7015,7 +7096,7 @@
           </div>
 
           <!-- Kafelki KPI (w tym ASAP) -->
-          <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-6">
+          <div class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7 gap-6">
             <div class="bento-card !p-6 space-y-1">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Wykonane zadania</span>
               <div class="text-3xl font-semibold tracking-tight font-mono">${completedTasks.length}</div>
@@ -7025,6 +7106,11 @@
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Czas w skupieniu</span>
               <div class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(totalMinutes)}</div>
               <div class="text-xs text-zinc-400">${totalSessions} sesji · śr. ${avgSession}m / sesję</div>
+            </div>
+            <div class="bento-card !p-6 space-y-1" id="reportMeetingsTile">
+              <span class="text-[11px] uppercase tracking-wider text-zinc-400">Spotkania</span>
+              <div class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(meetingMinutes)}</div>
+              <div class="text-xs text-zinc-400">Wg kalendarza · razem ze skupieniem: <span class="font-mono">${formatMinutes(totalMinutes + meetingMinutes)}</span></div>
             </div>
             <div class="bento-card !p-6 space-y-1">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Punktualność</span>
@@ -7044,7 +7130,7 @@
             <div class="bento-card !p-6 space-y-1" id="reportAsapTimeTile">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Czas na ASAP</span>
               <div class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(asapMinutes)}</div>
-              <div class="text-xs text-zinc-400"><span class="font-mono">${asapPct}%</span> czasu skupienia w okresie</div>
+              <div class="text-xs text-zinc-400">część czasu w skupieniu · <span class="font-mono">${asapPct}%</span></div>
             </div>
           </div>
 
@@ -7987,7 +8073,7 @@
                       ${dayEvents.length === 0 && !cap.isDayOff ? `
                         <div class="text-[11px] text-zinc-400 italic">Bez spotkań — pełne 5h na zadania.</div>
                       ` : dayEvents.map(e => `
-                        <button type="button" onclick="openCalendarEventModal('${e.id}')" title="Kliknij, aby edytować"
+                        <button type="button" onclick="openCalendarEventModal('${e.id}', '${day.dateISO}')" title="Kliknij, aby edytować"
                           class="w-full text-left p-2 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 hover:bg-black/5 dark:hover:bg-white/5 transition">
                           <div class="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
                             ${icon(e.type === 'VACATION' ? 'palm' : (e.type === 'OTHER' ? 'pin' : 'calendar'))}
@@ -8019,7 +8105,7 @@
                 <span class="uppercase tracking-wider font-medium">Weekend</span>
                 ${weekendDays.map(wDay => {
                   const wEvents = (db.calendarEvents || []).filter(e => isCalendarEventActiveOnDate(e, wDay.dateISO));
-                  return `<span><span class="text-zinc-500 dark:text-zinc-300">${wDay.dayName} ${wDay.dateFormatted}</span>${wEvents.length ? ': ' + wEvents.map(e => `<button type="button" onclick="openCalendarEventModal('${e.id}')" class="hover:underline">${e.startTime ? escapeHtml(e.startTime) + ' ' : ''}${escapeHtml(e.title)}</button>`).join(', ') : ' · wolne'}</span>`;
+                  return `<span><span class="text-zinc-500 dark:text-zinc-300">${wDay.dayName} ${wDay.dateFormatted}</span>${wEvents.length ? ': ' + wEvents.map(e => `<button type="button" onclick="openCalendarEventModal('${e.id}', '${wDay.dateISO}')" class="hover:underline">${e.startTime ? escapeHtml(e.startTime) + ' ' : ''}${escapeHtml(e.title)}</button>`).join(', ') : ' · wolne'}</span>`;
                 }).join('')}
               </div>
             </div>
@@ -8296,6 +8382,9 @@
       const delBtn = document.getElementById('cemDeleteBtn');
 
       document.getElementById('cemEventId').value = eventId || '';
+      document.getElementById('cemOccurrenceISO').value = '';
+      const occNote = document.getElementById('cemOccurrenceNote');
+      if (occNote) { occNote.textContent = ''; occNote.classList.add('hidden'); }
       document.getElementById('cemTitle').value = '';
       document.getElementById('cemDateISO').value = defaultDateISO || getTodayISO();
       document.getElementById('cemEndDateISO').value = '';
@@ -8320,6 +8409,14 @@
           document.getElementById('cemAffectsCapacity').checked = evt.affectsCapacity !== false;
           document.getElementById('cemNotes').value = evt.notes || '';
           setCalendarModalType(evt.type || 'MEETING');
+          if (defaultDateISO && evt.recurrence && evt.recurrence !== 'NONE') {
+            document.getElementById('cemOccurrenceISO').value = defaultDateISO;
+            document.getElementById('cemDateISO').value = defaultDateISO;
+            if (occNote) {
+              occNote.textContent = 'Spotkanie cykliczne · wystąpienie z ' + defaultDateISO.split('-').reverse().join('.');
+              occNote.classList.remove('hidden');
+            }
+          }
           if (delBtn) delBtn.classList.remove('hidden');
         }
       } else {
@@ -8556,7 +8653,7 @@
       }
     }
 
-    function saveCalendarEventModal() {
+    async function saveCalendarEventModal() {
       if (!requireDb()) return;
       const id = document.getElementById('cemEventId').value.trim();
       const type = document.getElementById('cemType').value || 'MEETING';
@@ -8588,6 +8685,36 @@
       }
 
       if (!db.calendarEvents) db.calendarEvents = [];
+
+      const occurrenceISO = document.getElementById('cemOccurrenceISO').value;
+      const seriesBase = id ? db.calendarEvents.find(e => e.id === id) : null;
+      if (occurrenceISO && seriesBase && seriesBase.recurrence && seriesBase.recurrence !== 'NONE') {
+        const choice = await fokusChoice('Zmienić tylko to spotkanie czy całą serię od tego dnia? Wcześniejsze spotkania serii zostaną bez zmian.', {
+          title: 'Spotkanie cykliczne', confirmLabel: 'Tylko to spotkanie', extraLabel: 'Całą serię (od tego dnia)'
+        });
+        if (choice === 'CANCEL') return;
+        const formValues = {
+          type, title, dateISO, endDateISO: endDateISO || '', startTime, endTime,
+          recurrence: type === 'VACATION' ? 'NONE' : recurrence,
+          durationMinutes: type === 'VACATION' ? 300 : durationMinutes,
+          isAllDay: type === 'VACATION', affectsCapacity, notes
+        };
+        if (choice === 'OK') {
+          skipCalendarOccurrence(seriesBase, occurrenceISO);
+          db.calendarEvents.push({ ...formValues, id: generateId('evt'), recurrence: 'NONE', endDateISO: '', seriesEventId: seriesBase.id });
+        } else if (occurrenceISO > seriesBase.dateISO) {
+          // Stara seria kończy się dzień przed wystąpieniem, nowa startuje z daty z formularza
+          const newEvt = splitCalendarSeries(seriesBase, occurrenceISO, formValues, generateId('evt'));
+          db.calendarEvents.push(newEvt);
+        } else {
+          Object.assign(seriesBase, formValues);
+        }
+        closeCalendarEventModal();
+        saveDatabase();
+        renderApp();
+        showToast(type === 'VACATION' ? 'Zapisano urlop w kalendarzu' : 'Zapisano spotkanie w kalendarzu');
+        return;
+      }
 
       if (id) {
         const existing = db.calendarEvents.find(e => e.id === id);
@@ -8641,6 +8768,28 @@
     async function deleteCalendarEventFromModal() {
       if (!requireDb()) return;
       const id = document.getElementById('cemEventId').value.trim();
+      const occurrenceISO = document.getElementById('cemOccurrenceISO').value;
+      const series = id ? (db.calendarEvents || []).find(e => e.id === id) : null;
+      if (occurrenceISO && series && series.recurrence && series.recurrence !== 'NONE') {
+        const choice = await fokusChoice('Odwołać tylko to spotkanie czy całą serię od tego dnia? Wcześniejsze spotkania serii zostaną w raportach.', {
+          title: 'Odwołać spotkanie cykliczne?', confirmLabel: 'Tylko to spotkanie', extraLabel: 'Całą serię (od tego dnia)'
+        });
+        if (choice === 'CANCEL') return;
+        if (choice === 'OK') {
+          skipCalendarOccurrence(series, occurrenceISO);
+        } else if (occurrenceISO <= series.dateISO) {
+          db.calendarEvents = db.calendarEvents.filter(e => e.id !== id);
+        } else {
+          const prevDay = parseLocalDate(occurrenceISO);
+          prevDay.setDate(prevDay.getDate() - 1);
+          series.endDateISO = formatLocalYMD(prevDay);
+        }
+        closeCalendarEventModal();
+        saveDatabase();
+        renderApp();
+        showToast('Odwołano spotkanie w kalendarzu');
+        return;
+      }
       if (id) {
         const deleted = await deleteCalendarEvent(id);
         if (deleted) closeCalendarEventModal();
