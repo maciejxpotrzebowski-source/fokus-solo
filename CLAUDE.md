@@ -126,7 +126,8 @@ Aby aplikacja nigdy nie stała się wizualnie przytłaczająca, każda nowa funk
 3. **Ścisła Paleta Kolorów (Light & Dark):**
    * **Tryb Jasny:** Tło strony `#F5F5F7` (ciepły szary Apple), karty `#FFFFFF`, pola formularzy wewnątrz kart `#F5F5F7`, tekst główny `#1D1D1F`.
    * **Tryb Ciemny:** Tło strony `#000000`, karty `#1C1C1E`, elementy wewnętrzne `#2C2C2E`, tekst główny `#F5F5F7`.
-4. **Zakaz Kolorowych Etykiet i Banerów:** Pilność zadania jest sygnalizowana **wyłącznie kropką o średnicy `6px`** (`w-1.5 h-1.5 rounded-full`):
+   * Poza kolorami ostrzeżeń (amber, rose), Overtime (emerald), kolorem logo i kolorami kategorii (tylko Słowniki i paski w Raportach) interfejs jest neutralny — bez niebieskiego i innych akcentów.
+4. **Zakaz Kolorowych Etykiet i Banerów:** Kropka o średnicy `6px` (`w-1.5 h-1.5 rounded-full`) oznacza pilność w zwartych wierszach (kafelek 02, Plan dnia, Zamknięcie dnia, karty macierzy, PiP). Tam, gdzie pilność jest napisana słowem (lista, kafelek 01, formularze), kropki nie ma, a ASAP widać tylko na przełączniku ASAP. Kropki nie używamy do niczego innego (kategorie, ćwiartki, kalendarz). Kolory kropek:
    * `ASAP` (flaga `isAsap`) $\rightarrow$ `bg-rose-500`,
    * `URGENT` (Pilne) $\rightarrow$ `bg-amber-400`,
    * `NOT_URGENT` (Niepilne) $\rightarrow$ `bg-zinc-300 dark:bg-zinc-600`.
@@ -178,7 +179,7 @@ Zgodnie z założeniem: **na ten moment aplikacja jest w $100\%$ narzędziem jed
 
 ## 5. Zautomatyzowany Pakiet Testów Jednostkowych i Integralności (`npm test`)
 
-Projekt posiada kompletny pakiet 263 testy wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
+Projekt posiada kompletny pakiet 296 testów wbudowany w `node:test` (uruchamiany bez instalowania zewnętrznych bibliotek komendą `npm test` lub `node --test tests/*.test.mjs`). Pakiet weryfikuje:
 1. **Macierz Eisenhowera i odliczanie terminu:** kwadrant tylko z atrybutów (Pilne/Niepilne + ASAP, Ważne/Nieważne), mapowanie starych wartości bez zmiany kwadrantu, odliczanie w dniach roboczych (piątek → poniedziałek = 1 dzień rob., urlopy i święta pominięte, „po terminie N dni rob.”).
 2. **Limit Ivy Lee:** gwarancja, że na liście `Mój Dzień` nigdy nie znajdzie się więcej niż 6 zadań (aktywnych i „Czekam na”; zarówno przy dodawaniu z macierzy, z modala, jak i przy odblokowywaniu), z wyjątkiem zadań ASAP, które można dodać ponad limit.
 3. **Metoda ALPEN & Kalendarz Zasobów:** progi kolorystyczne sumy estymacji ($\le 240\text{ min}$ neutralny, $241-300\text{ min}$ bursztynowy, $> 300\text{ min}$ czerwony alarm) oraz pomniejszanie dostępnego skupienia przez spotkania i urlopy.
@@ -235,7 +236,7 @@ Dawne pliki `docs/SPECYFIKACJA_TECHNICZNA.md`, `docs/TESTS.md`, `Fokus_naprawa_p
 * **Usuwanie zadań:** zadanie bez historii (tylko wpis o utworzeniu, brak sesji) można usunąć; zadanie z historią lub sesjami można wyłącznie porzucić (`DROPPED` z powodem).
 * **Przełączanie stopera:** gdy trwa sesja innego zadania, użytkownik wybiera: zapisz czas i przełącz / odrzuć czas i przełącz / zostań. Czas zawsze trafia do zadania, dla którego był mierzony.
 * **Wygląd:** tylko tryb jasny / ciemny i kolor logo. Kolorowe motywy całej strony usunięto (audyt UX 2026-12-01).
-* **Lista i macierz (audyt UX):** w wierszu listy przełączniki ASAP i ★ Mój Dzień obok siebie, pozostałe akcje w menu •••; macierz używa dokładnie tych samych filtrów i zapisanych widoków co lista. Widoki wbudowane: „Aktywne” (do zrobienia, w toku, czekam na), „Czekam na” i „Cykliczne” (aktywne zadania cykliczne, także cykle dodatkowe; filtr „Cykliczność”: Cykliczne / Jednorazowe); przycisk „Ustaw jako domyślny” zapisuje `db.defaultTaskViewId` (w pliku bazy), a lista i macierz startują z tego widoku po wejściu do aplikacji (domyślnie „Aktywne”).
+* **Lista i macierz (audyt UX):** w wierszu listy przełączniki ASAP i ★ Mój Dzień obok siebie, pozostałe akcje w menu •••; macierz używa dokładnie tych samych filtrów i zapisanych widoków co lista. Widoki wbudowane: „Aktywne” (do zrobienia, w toku, czekam na), „Czekam na” i „Cykliczne” (aktywne zadania cykliczne, także cykle dodatkowe; filtr „Cykliczność”: Cykliczne / Jednorazowe); przycisk „Ustaw jako domyślny” zapisuje `db.defaultTaskViewId` (w pliku bazy), a lista i macierz startują z tego widoku po wejściu do aplikacji (domyślnie „Aktywne”). Terminy w zwartych wierszach (lista, kafelek 02, macierz, Plan dnia) mają krótką postać `shortLabel` (po terminie: `10 lis · −24 dni rob.`, pełny opis w dymku); filtry bez wyboru pokazują samą nazwę (bez „: Wszystkie”).
 * **Czekam na:** data przypomnienia (`waitingFor.followUpDate`) widoczna przy zadaniu, czerwona gdy minęła; zaległe przypomnienia są na górze Planu dnia (zakładki nie mają liczników; okno korekty po Overtime nie ma szybkiego zapisu samego planu ani bursztynowego baneru); datę można ustawić w oknie „Czekam na kogoś…”.
 * **Raporty (audyt UX):** bez wierszy z zerowym czasem, „—” zamiast 100% przy braku danych, zwijane sekcje (rejestr zmian, ranking zadań, dziennik sesji), sekcja „Trafność estymacji” (`computeEstimateAccuracy`).
 * **Kalendarz (audyt UX):** tydzień jako siatka Pn–Pt na jednym ekranie (bilans i święta obok); import pliku `.ics` z Outlooka (lokalnie): spotkania z godzinami (zaokrąglone do kwadransa), serie Pn–Pt / co tydzień / codziennie / co miesiąc, całodniowe tylko jako urlop, gdy status „poza biurem” (OOF); pojedyncze spotkania starsze niż 2 tygodnie i wyjątki w seriach są pomijane; ponowny import aktualizuje spotkania po `icsUid`.
