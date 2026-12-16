@@ -956,7 +956,7 @@
           </button>
         </div>
         <div id="cpsFormula" class="font-mono text-[11px] text-zinc-500"></div>
-        <div id="cpsDetails" class="hidden space-y-1 pt-1 font-mono text-[11px] text-zinc-500"></div>
+        <div id="cpsDetails" class="hidden space-y-1 pt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400"></div>
       </div>
       <div class="space-y-3">
         <div class="grid grid-cols-2 gap-3 items-start">
@@ -1216,7 +1216,7 @@
               </select>
             </div>
             <div class="text-[11px] text-zinc-400">Gdy dłużej niż wybrany czas nie używasz myszy ani klawiatury (w dowolnym programie) albo ekran jest zablokowany, Fokus zapamięta tę przerwę i przy zapisie sesji zaproponuje krótszy czas. Stoper nigdy nie zatrzymuje się sam.</div>
-            <div id="settingsIdleStatus" class="text-[11px] text-zinc-400">Wyłączone</div>
+            <div id="settingsIdleStatus" class="hidden text-[11px] text-zinc-400"></div>
           </div>
         </div>
       </div>
@@ -3267,11 +3267,16 @@
       const status = document.getElementById('settingsIdleStatus');
       const value = (db && db.idleThresholdMinutes) || 0;
       if (sel) sel.value = String(value);
-      if (status) {
-        status.textContent = value > 0
-          ? `Włączone: przerwy dłuższe niż ${value} min trafią do sugestii przy zapisie sesji`
-          : 'Wyłączone';
-      }
+      // „Wyłączone” widać już na liście wyboru, więc wtedy bez dodatkowego napisu
+      setIdleStatusText(status, value > 0
+        ? `Włączone: przerwy dłuższe niż ${value} min trafią do sugestii przy zapisie sesji`
+        : '');
+    }
+
+    function setIdleStatusText(el, text) {
+      if (!el) return;
+      el.textContent = text;
+      el.classList.toggle('hidden', !text);
     }
 
     function setIdleThreshold(value) {
@@ -3282,13 +3287,13 @@
         db.idleThresholdMinutes = 0;
         saveDatabase();
         if (sel) sel.value = '0';
-        if (status) status.textContent = text;
+        setIdleStatusText(status, text);
       };
       if (n === 0) {
         db.idleThresholdMinutes = 0;
         saveDatabase();
         stopIdleWatch();
-        if (status) status.textContent = 'Wyłączone';
+        setIdleStatusText(status, '');
         return;
       }
       if (typeof window === 'undefined' || !window.IdleDetector) {
@@ -3465,7 +3470,7 @@
         const detailsEl = document.getElementById('cpsDetails');
         if (detailsEl) {
           detailsEl.classList.add('hidden');
-          detailsEl.innerHTML = ded ? buildDeductionDetailsHtml(ded) : '';
+          detailsEl.innerHTML = ded ? buildDeductionDetailsHtml(ded, 'text-zinc-400 dark:text-zinc-500') : '';
         }
         if (ded) {
           const labelEl = document.getElementById('cpsSuggestedLabel');
@@ -12263,7 +12268,7 @@
       closeModal('dayPlanModal');
       saveDatabase();
       renderApp();
-      showToast(`Plan dnia gotowy: ${ordered.length} ${ordered.length === 1 ? 'zadanie' : 'zadań'} w Mój Dzień`);
+      showToast(`Plan dnia gotowy: ${ordered.length} ${pluralPl(ordered.length, 'zadanie', 'zadania', 'zadań')} w Mój Dzień`);
     }
 
     // =========================================================================
@@ -12341,7 +12346,7 @@
       closeModal('dayCloseModal');
       saveDatabase();
       renderApp();
-      showToast(`Dzień zamknięty. Plan na ${label}: ${ordered.length} ${ordered.length === 1 ? 'zadanie' : 'zadań'} w Mój Dzień`);
+      showToast(`Dzień zamknięty. Plan na ${label}: ${ordered.length} ${pluralPl(ordered.length, 'zadanie', 'zadania', 'zadań')} w Mój Dzień`);
     }
 
     function updateDbStatusUI(state) {
