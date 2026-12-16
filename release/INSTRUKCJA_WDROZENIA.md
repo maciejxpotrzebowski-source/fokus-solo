@@ -7,6 +7,17 @@
 
 ---
 
+## 0n. Aktualizacja (grudzień 2026): spójność wizualna
+
+* **Kropka tylko dla pilności:** kropka 6 px oznacza pilność w zwartych wierszach; na liście, w kafelku „Teraz robię” i w formularzach pilność jest napisana słowem (Pilne / Niepilne), a ASAP widać tylko na przełączniku. Kategorie, ćwiartki macierzy i mini-kalendarz nie mają kolorowych kropek.
+* **Neutralne kolory:** koniec z niebieskim i fioletowym; zostają kolory ostrzeżeń, Overtime i logo.
+* **Lista mieści się przy 1280 px:** krótki termin po terminie (`10 lis · −24 dni rob.`), węższe kolumny „Zadanie” i „Kategoria”, filtry bez „: Wszystkie”.
+* **Budżet dnia (kafelek 02):** w jednej linii `zajęte / 5h`, pod paskiem `zadania · spotkania · bufor`.
+* **Teksty:** zaktualizowana Instrukcja, nagłówki pisane zdaniowo, formularz bez numerów, „Termin” zamiast „Deadline”, „Overtime” bez znaku „+”.
+* **Dane:** bez zmian w pliku bazy.
+
+---
+
 ## 0m. Aktualizacja (grudzień 2026): stoper od zera, bez auto-pauzy, sugestia czasu po przerwach
 
 * **Zegar:** liczy czas pracy od zera i pokazuje plan („17:40 / 30:00”) z paskiem postępu; po przekroczeniu planu zegar i pasek robią się zielone i liczą dalej („42:00 / 30:00”). Dotyczy kafelka 01, okienka PiP, zapasowego PiP i tytułu karty.
