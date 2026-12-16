@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { loadFokus, htmlPath } from './load-fokus.mjs';
 
 const html = fs.readFileSync(htmlPath, 'utf-8');
@@ -167,5 +168,61 @@ describe('Ustawienie bezczynności i statyczne kontrole', () => {
     for (const needle of ['id="settingsIdleThreshold"', 'id="cpsSuggestion"', 'id="cpsInfoBtn"', 'id="pipCustomTimerInput"']) {
       assert.ok(html.includes(needle), `brak: ${needle}`);
     }
+  });
+});
+
+describe('Obserwacja bezczynności po wczytaniu bazy (odtworzony stoper)', () => {
+  function extractFn(name) {
+    const start = html.indexOf(`function ${name}(`);
+    assert.ok(start >= 0, `brak funkcji ${name}`);
+    let i = html.indexOf('{', start), depth = 0;
+    for (; i < html.length; i++) {
+      if (html[i] === '{') depth++;
+      else if (html[i] === '}' && --depth === 0) break;
+    }
+    return html.slice(start, i + 1);
+  }
+
+  function makeEnv(running) {
+    let created = 0;
+    class FakeDetector {
+      constructor() { created++; this.userState = 'active'; }
+      addEventListener() {}
+      start() { return Promise.resolve(); }
+    }
+    const ctx = {
+      window: { IdleDetector: FakeDetector }, AbortController, Date,
+      timer: { running, idlePeriods: [], runSegments: [{ start: 1, end: null }] },
+      db: { idleThresholdMinutes: 0 },
+      savePomodoroState() {},
+    };
+    vm.createContext(ctx);
+    vm.runInContext(['let idleWatch = null;', 'stopIdleWatch', 'startIdleWatch', 'resumeIdleWatchAfterDbLoad'
+      ].map(n => n.startsWith('let') ? n : extractFn(n)).join('\n') +
+      '\nthis.getWatch = () => idleWatch;', ctx);
+    return { ctx, created: () => created };
+  }
+
+  test('start przy bazie jeszcze bez progu nie obserwuje, wczytanie bazy z progiem 5 uruchamia obserwację', () => {
+    const env = makeEnv(true);
+    vm.runInContext('startIdleWatch()', env.ctx); // jak w loadPomodoroState przed wczytaniem pliku
+    assert.equal(env.created(), 0);
+    assert.equal(env.ctx.getWatch(), null);
+    vm.runInContext('db = { idleThresholdMinutes: 5 }; resumeIdleWatchAfterDbLoad();', env.ctx);
+    assert.equal(env.created(), 1);
+    assert.notEqual(env.ctx.getWatch(), null);
+  });
+
+  test('zatrzymany stoper: wczytanie bazy nie uruchamia obserwacji', () => {
+    const env = makeEnv(false);
+    vm.runInContext('db = { idleThresholdMinutes: 5 }; resumeIdleWatchAfterDbLoad();', env.ctx);
+    assert.equal(env.created(), 0);
+    assert.equal(env.ctx.getWatch(), null);
+  });
+
+  test('każda ścieżka wczytania bazy z pliku wznawia obserwację', () => {
+    const load = extractFn('loadFromCurrentHandle');
+    assert.equal((load.match(/resumeIdleWatchAfterDbLoad\(\)/g) || []).length, 2);
+    assert.ok(/db = normalizeDatabase\(imported\);\s*resumeIdleWatchAfterDbLoad\(\)/.test(html));
   });
 });

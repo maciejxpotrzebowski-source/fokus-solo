@@ -3256,6 +3256,12 @@
       }
     }
 
+    // Po wczytaniu bazy z pliku (próg bezczynności mógł się zmienić) wznawia obserwację działającego stopera
+    function resumeIdleWatchAfterDbLoad() {
+      if (timer.running) startIdleWatch();
+      else stopIdleWatch();
+    }
+
     function updateIdleSettingsUI() {
       const sel = document.getElementById('settingsIdleThreshold');
       const status = document.getElementById('settingsIdleStatus');
@@ -11527,6 +11533,7 @@
           } catch (e) {
             if (e.name === 'NotFoundError') {
               db = freshDb();
+              resumeIdleWatchAfterDbLoad();
               return true;
             }
             throw e;
@@ -11544,6 +11551,7 @@
         db = res.empty ? freshDb() : res.data;
         loadUiPreferences();
         applyDefaultTaskView(); // lista i macierz startują z widoku domyślnego
+        resumeIdleWatchAfterDbLoad();
         return true;
       } catch (e) {
         console.error('Odczyt bazy nieudany:', e);
@@ -12567,6 +12575,7 @@
               return;
             }
             db = normalizeDatabase(imported);
+            resumeIdleWatchAfterDbLoad();
             await queueFlush();
             closeDbFileModal();
             renderApp();
