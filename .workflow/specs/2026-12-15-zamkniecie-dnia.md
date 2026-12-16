@@ -1,11 +1,11 @@
 ---
 id: 2026-12-15-zamkniecie-dnia
-status: w realizacji         # szkic | zatwierdzona | w realizacji | zaliczona | do poprawy | zablokowana
+status: zaliczona            # szkic | zatwierdzona | w realizacji | zaliczona | do poprawy | zablokowana
 wrazliwa: nie            # tak → plik w .workflow/private/specs/, neutralne commity
 typ-testu: trwaly        # trwaly (nowy test w repozytorium) | jednorazowy (sprawdzenie bez testu)
 galaz: zadanie/2026-12-15-zamkniecie-dnia
 galaz-bazowa: main
-poprawki: 0              # licznik poprawek po weryfikacji, maks. 2
+poprawki: 2              # licznik poprawek po weryfikacji, maks. 2
 ---
 
 # Zamknięcie dnia wieczorem i kompaktowy Plan dnia ze wszystkimi propozycjami
