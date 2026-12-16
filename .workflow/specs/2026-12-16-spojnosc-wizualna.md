@@ -1,11 +1,11 @@
 ---
 id: 2026-12-16-spojnosc-wizualna
-status: w realizacji     # szkic | zatwierdzona | w realizacji | zaliczona | do poprawy | zablokowana
+status: zaliczona        # szkic | zatwierdzona | w realizacji | zaliczona | do poprawy | zablokowana
 wrazliwa: nie            # tak → plik w .workflow/private/specs/, neutralne commity
 typ-testu: trwaly        # trwaly (nowy test w repozytorium) | jednorazowy (sprawdzenie bez testu)
 galaz: zadanie/2026-12-16-spojnosc-wizualna
 galaz-bazowa: main
-poprawki: 0              # licznik poprawek po weryfikacji, maks. 2
+poprawki: 1              # licznik poprawek po weryfikacji, maks. 2
 ---
 
 # Spójność wizualna: kropki, kolory, szerokość listy, terminy i teksty
