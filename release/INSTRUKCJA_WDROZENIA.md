@@ -7,6 +7,15 @@
 
 ---
 
+## 0l. Aktualizacja (grudzień 2026): zamknięcie dnia i wszystkie propozycje w Planie dnia
+
+* **Zamknięcie dnia:** od wybranej godziny (domyślnie 15:30) w kafelku „Mój Dzień” pojawia się przycisk „Zamknij dzień i ustal priorytety na …”. Okno pokazuje podsumowanie dnia (wykonane zadania, czas w skupieniu, spotkania), pozwala zdecydować, co z niedokończonych zadań zostaje, i ułożyć listę z żabą na następny dzień roboczy. Limit 6 zadań obowiązuje tak samo jak w Planie dnia.
+* **Ustawienia → „Planowanie dnia”:** Rano (jak dotąd, domyślnie), Wieczorem albo Rano i wieczorem; tu też godzina, od której widać przycisk zamknięcia dnia. W trybie „Wieczorem” rano Plan dnia nie otwiera się sam, jeśli dzień zamknięto.
+* **Plan dnia i zamknięcie dnia:** wszystkie propozycje od razu (bez „Pokaż wszystkie” i bez wyszukiwania), w grupach ASAP / Pilne i ważne / Z terminem / Pozostałe; wiersze w jednej linii (osoba w dymku po najechaniu); radio „Żaba” tylko przy zaznaczonych zadaniach; licznik i przycisk zatwierdzenia zostają widoczne przy przewijaniu.
+* **Dane:** nowe, opcjonalne pola pliku bazy `dayPlanMode`, `dayCloseTime`, `lastDayCloseDate`; stare bazy działają bez zmian, a domyślny tryb to „Rano”.
+
+---
+
 ## 0k. Aktualizacja (grudzień 2026): spotkania cykliczne i czas spotkań w raportach
 
 * **Pojedyncze spotkanie w serii:** kliknięcie wystąpienia w Kalendarzu otwiera je z datą tego dnia. Przy zapisie wybierasz „Tylko to spotkanie” (reszta serii bez zmian) albo „Całą serię (od tego dnia)”; podobnie przy usuwaniu (odwołanie). Wcześniejsze spotkania serii zostają bez zmian, więc stare raporty się nie przepisują. Odwołane spotkanie znika z siatki i przestaje pomniejszać budżet dnia.
