@@ -11,9 +11,9 @@
 
 * **Kropka tylko dla pilności:** kropka 6 px oznacza pilność w zwartych wierszach; na liście, w kafelku „Teraz robię” i w formularzach pilność jest napisana słowem (Pilne / Niepilne), a ASAP widać tylko na przełączniku. Kategorie, ćwiartki macierzy i mini-kalendarz nie mają kolorowych kropek.
 * **Neutralne kolory:** koniec z niebieskim i fioletowym; zostają kolory ostrzeżeń, Overtime i logo.
-* **Lista mieści się przy 1280 px:** krótki termin po terminie (`10 lis · −24 dni rob.`), węższe kolumny „Zadanie” i „Kategoria”, filtry bez „: Wszystkie”.
+* **Lista mieści się przy 1280 px:** krótki termin po terminie (`10 lis · −24 dni rob.`), węższe kolumny „Zadanie” i „Kategoria”, filtry bez „: Wszystkie”; przy kilku wybranych wartościach filtr pokazuje samą liczbę („Status: 3”), a pełną listę w dymku.
 * **Budżet dnia (kafelek 02):** w jednej linii `zajęte / 5h`, pod paskiem `zadania · spotkania · bufor`.
-* **Teksty:** zaktualizowana Instrukcja, nagłówki pisane zdaniowo, formularz bez numerów, „Termin” zamiast „Deadline”, „Overtime” bez znaku „+”.
+* **Teksty:** zaktualizowana Instrukcja, nagłówki pisane zdaniowo (także w Ustawieniach), formularz bez numerów i symboli przy pilności, „Termin” zamiast „Deadline”, „Overtime” bez znaku „+”. Ranking zadań w Raportach bez oznaczenia ASAP.
 * **Dane:** bez zmian w pliku bazy.
 
 ---
