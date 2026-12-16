@@ -7,6 +7,17 @@
 
 ---
 
+## 0m. Aktualizacja (grudzień 2026): stoper od zera, bez auto-pauzy, sugestia czasu po przerwach
+
+* **Zegar:** liczy czas pracy od zera i pokazuje plan („17:40 / 30:00”) z paskiem postępu; po przekroczeniu planu zegar i pasek robią się zielone i liczą dalej („42:00 / 30:00”). Dotyczy kafelka 01, okienka PiP, zapasowego PiP i tytułu karty.
+* **Bez auto-pauzy:** stoper nie zatrzymuje się już sam po 3 godzinach nadgodzin; kończysz go przyciskiem „Zakończ i zapisz”.
+* **Wykrywanie bezczynności:** Ustawienia → „Wykrywanie bezczynności” (Wyłączone / 3 / 5 / 10 min). Trzeba je włączyć samodzielnie i zgodzić się w przeglądarce (Chrome/Edge). Funkcja może być niedostępna przy otwarciu Fokusa z pliku albo przez zasady firmowe; wtedy w Ustawieniach zobaczysz „Niedostępne w tej przeglądarce” albo „Brak zgody przeglądarki”, a stoper działa jak dotąd.
+* **Sugestia czasu:** przy „Zakończ i zapisz” okno proponuje czas pomniejszony o spotkania z kalendarza i nieaktywność; ikona „i” pokazuje godziny tych przerw, a pole można zmienić (obok jest czas zmierzony).
+* **Własny czas sesji w PiP:** własne pole (1–240 min) zamiast okna przeglądarki; ten sam limit w głównym oknie.
+* **Dane:** nowe, opcjonalne pole pliku bazy `idleThresholdMinutes` (0 = wyłączone); stare bazy działają bez zmian.
+
+---
+
 ## 0l. Aktualizacja (grudzień 2026): zamknięcie dnia i wszystkie propozycje w Planie dnia
 
 * **Zamknięcie dnia:** od wybranej godziny (domyślnie 15:30) w kafelku „Mój Dzień” pojawia się przycisk „Zamknij dzień i ustal priorytety na …”. Okno pokazuje podsumowanie dnia (wykonane zadania, czas w skupieniu, spotkania), pozwala zdecydować, co z niedokończonych zadań zostaje, i ułożyć listę z żabą na następny dzień roboczy. Limit 6 zadań obowiązuje tak samo jak w Planie dnia.
