@@ -2477,7 +2477,9 @@
       } else {
         tone = 'later'; bucket = daysLeft <= 10 ? 'D4_10' : 'LATER'; text = `za ${daysLeft} ${plural(daysLeft)}`;
       }
-      return { hasDue: true, daysLeft, tone, bucket, text, label: `${dateLabel} · ${text}` };
+      // „Dziś · dziś” / „Jutro · jutro” — bez powtórzenia
+      const label = dateLabel.toLowerCase() === text ? dateLabel : `${dateLabel} · ${text}`;
+      return { hasDue: true, daysLeft, tone, bucket, text, label };
     }
 
     const DEADLINE_TONE_CLASS = {
@@ -7645,7 +7647,7 @@
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Czas w skupieniu</span>
               <div class="text-3xl font-semibold tracking-tight font-mono">${formatMinutes(totalMinutes)}</div>
               <div class="text-xs text-zinc-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>w tym ASAP: <span class="font-mono">${formatMinutes(asapMinutes)}</span> (<span class="font-mono">${asapPct}%</span>)</span></div>
-              <div class="text-xs text-zinc-400">${totalSessions} sesji · śr. ${avgSession}m / sesję</div>
+              <div class="text-xs text-zinc-400">${totalSessions} ${pluralPl(totalSessions, 'sesja', 'sesje', 'sesji')} · śr. ${avgSession}m / sesję</div>
             </div>
             <div class="bento-card !p-6 space-y-1" id="reportWorkTile">
               <span class="text-[11px] uppercase tracking-wider text-zinc-400">Czas pracy razem</span>
@@ -7697,7 +7699,7 @@
                 ${byPerson.map(row => `
                   <div class="space-y-1.5">
                     <div class="flex items-center justify-between text-xs">
-                      <span class="font-medium">${escapeHtml(row.person.canonicalName)} <span class="text-zinc-400 font-normal">(${row.sessions} sesji · ${row.tasksCount} zadań)</span></span>
+                      <span class="font-medium">${escapeHtml(row.person.canonicalName)} <span class="text-zinc-400 font-normal">(${row.sessions} ${pluralPl(row.sessions, 'sesja', 'sesje', 'sesji')} · ${row.tasksCount} ${pluralPl(row.tasksCount, 'zadanie', 'zadania', 'zadań')})</span></span>
                       <span class="font-mono text-zinc-600 dark:text-zinc-300">${formatMinutes(row.mins)} · ${row.pct}%</span>
                     </div>
                     <div class="w-full h-2 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] overflow-hidden">
@@ -7721,7 +7723,7 @@
                       <span class="font-medium flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full" style="background:${row.category.colorHex}"></span>
                         ${row.category.isPlaceholder ? '' : '#'}${escapeHtml(row.category.name)}
-                        <span class="text-zinc-400 font-normal">(${row.sessions} sesji)</span>
+                        <span class="text-zinc-400 font-normal">(${row.sessions} ${pluralPl(row.sessions, 'sesja', 'sesje', 'sesji')})</span>
                       </span>
                       <span class="font-mono text-zinc-600 dark:text-zinc-300">${formatMinutes(row.mins)} · ${row.pct}%</span>
                     </div>
@@ -7861,7 +7863,7 @@
                       <span class="text-zinc-400 ml-2">${escapeHtml(p.canonicalName)} · ${c.isPlaceholder ? '' : '#'}${escapeHtml(c.name)}</span>
                     </div>
                     <div class="font-mono text-zinc-600 dark:text-zinc-300 shrink-0">
-                      ${item.sessions} sesji · <strong>${formatMinutes(item.mins)}</strong>
+                      ${item.sessions} ${pluralPl(item.sessions, 'sesja', 'sesje', 'sesji')} · <strong>${formatMinutes(item.mins)}</strong>
                     </div>
                   </div>
                 `;
@@ -7872,7 +7874,7 @@
 
           <!-- DZIENNIK SESJI SKUPIENIA I CZASU PRACY (HISTORIA Z MOŻLIWOŚCIĄ EDYCJI I KOREKTY) -->
           <section class="bento-card space-y-4">
-            ${renderReportSectionHeader('sessions', 'Dziennik sesji skupienia i czasu pracy', 'Sesje stopera i wpisy ręczne w wybranym okresie — z możliwością korekty lub usunięcia', `${periodLogs.length} sesji · ${formatMinutes(totalMinutes)}`)}
+            ${renderReportSectionHeader('sessions', 'Dziennik sesji skupienia i czasu pracy', 'Sesje stopera i wpisy ręczne w wybranym okresie — z możliwością korekty lub usunięcia', `${periodLogs.length} ${pluralPl(periodLogs.length, 'sesja', 'sesje', 'sesji')} · ${formatMinutes(totalMinutes)}`)}
 
             ${!reportsOpenSections.has('sessions') ? '' : periodLogs.length === 0 ? `
               <div class="py-8 text-center text-xs text-zinc-400">Brak zarejestrowanych sesji w wybranym okresie.</div>
