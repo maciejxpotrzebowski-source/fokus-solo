@@ -87,6 +87,11 @@
       border: 1px solid rgba(255, 255, 255, 0.04);
     }
 
+    /* Przyklejony licznik i stopka okien Plan dnia / Zamknięcie dnia przykrywają też pas marginesu karty */
+    .dp-sticky-top::before, .dp-sticky-bottom::after { content: ''; position: absolute; left: -28px; right: -28px; height: 28px; background: inherit; }
+    .dp-sticky-top::before { top: -28px; }
+    .dp-sticky-bottom::after { bottom: -28px; }
+
     /* Animacje delikatnego przejścia */
     .fade-in {
       animation: bentoFade 0.22s cubic-bezier(0.16, 1, 0.3, 1);
@@ -11758,7 +11763,7 @@
           ${closedNote}
         </div>
 
-        <div class="sticky top-0 z-10 bg-white dark:bg-[#1C1C1E] pb-1">
+        <div class="dp-sticky-top sticky top-0 z-10 bg-white dark:bg-[#1C1C1E] pb-1">
           <div id="dayPlanCounter" class="text-xs font-mono px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E] leading-relaxed"></div>
         </div>
 
@@ -11778,7 +11783,7 @@
 
         ${renderPlanSuggestions(suggestions, rowBase)}
 
-        <div class="sticky bottom-0 z-10 bg-white dark:bg-[#1C1C1E] flex items-center justify-between gap-2 pt-2 pb-1 border-t border-black/5 dark:border-white/5">
+        <div class="dp-sticky-bottom sticky bottom-0 z-10 bg-white dark:bg-[#1C1C1E] flex items-center justify-between gap-2 pt-2 pb-1 border-t border-black/5 dark:border-white/5">
           <button type="button" onclick="skipDayPlan()" class="px-3 py-2 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">Pomiń</button>
           <button type="button" id="dayPlanApplyBtn" onclick="applyDayPlan()"
             class="theme-accent-btn px-5 py-2 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] hover:opacity-90 transition">
@@ -11833,7 +11838,7 @@
           <h2 class="text-lg font-semibold tracking-tight mt-1">Plan na ${PL_WEEKDAYS[nd.getDay()]}, ${nd.getDate()} ${PL_MONTHS_SHORT[nd.getMonth()]}</h2>
         </div>
 
-        <div class="sticky top-0 z-10 bg-white dark:bg-[#1C1C1E] pb-1">
+        <div class="dp-sticky-top sticky top-0 z-10 bg-white dark:bg-[#1C1C1E] pb-1">
           <div id="dayCloseCounter" class="text-xs font-mono px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E] leading-relaxed"></div>
         </div>
 
@@ -11860,7 +11865,7 @@
 
         ${renderPlanSuggestions(suggestions, rowBase)}
 
-        <div class="sticky bottom-0 z-10 bg-white dark:bg-[#1C1C1E] flex items-center justify-between gap-2 pt-2 pb-1 border-t border-black/5 dark:border-white/5">
+        <div class="dp-sticky-bottom sticky bottom-0 z-10 bg-white dark:bg-[#1C1C1E] flex items-center justify-between gap-2 pt-2 pb-1 border-t border-black/5 dark:border-white/5">
           <button type="button" onclick="closeModal('dayCloseModal')" class="px-3 py-2 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">Anuluj</button>
           <button type="button" id="dayCloseApplyBtn" onclick="applyDayClose()"
             class="theme-accent-btn px-5 py-2 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] hover:opacity-90 transition">

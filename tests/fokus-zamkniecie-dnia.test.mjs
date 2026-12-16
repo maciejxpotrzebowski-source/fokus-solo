@@ -147,6 +147,12 @@ describe('propozycje: wszystkie i grupy', () => {
     assert.deepEqual(Array.from(groups.map(g => g.label)), ['ASAP', 'Pilne i ważne', 'Z terminem', 'Pozostałe']);
     assert.deepEqual(Array.from(groups.map(g => g.tasks[0].id)), ['a', 'q', 'd', 'o']);
   });
+  test('zadanie ASAP z terminem trafia do grupy ASAP', () => {
+    const f = loadFokus();
+    const asapDue = { id: 'ad', isAsap: true, urgencyTag: 'NOT_URGENT', importance: 'NOT_IMPORTANT', dueDate: '2026-12-30' };
+    const groups = f.groupDayPlanSuggestions([asapDue]);
+    assert.deepEqual(Array.from(groups.map(g => g.key)), ['ASAP']);
+  });
   test('brak pustych grup i pusta lista', () => {
     const f = loadFokus();
     assert.deepEqual(Array.from(f.groupDayPlanSuggestions([{ id: 'o', urgencyTag: 'NOT_URGENT', importance: 'NOT_IMPORTANT' }]).map(g => g.key)), ['OTHER']);
