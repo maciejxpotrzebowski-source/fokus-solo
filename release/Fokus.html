@@ -288,6 +288,8 @@
             placeholder="Szukaj osoby lub aliasu... (opcjonalnie)"
             onfocus="renderPersonDropdown('tm')"
             oninput="renderPersonDropdown('tm')"
+            onkeydown="handlePersonSearchKeydown('tm', event)"
+            onblur="closePersonDropdown('tm')"
             class="w-full text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
           <input type="hidden" id="tmPersonId" />
           <div id="tmPersonDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#252528] rounded-2xl shadow-xl border border-black/5 dark:border-white/10 z-30 max-h-48 overflow-y-auto p-1.5"></div>
@@ -464,6 +466,8 @@
               <input id="tmWaitingPersonSearch" type="text" autocomplete="off" placeholder="Wpisz osobę..."
                 onfocus="renderPersonDropdown('tmWaiting')"
                 oninput="renderPersonDropdown('tmWaiting')"
+                onkeydown="handlePersonSearchKeydown('tmWaiting', event)"
+                onblur="closePersonDropdown('tmWaiting')"
                 class="w-full text-xs px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] border border-amber-500/30 focus:outline-none" />
               <input type="hidden" id="tmWaitingPersonId" />
               <div id="tmWaitingPersonDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#252528] rounded-2xl shadow-xl border border-black/5 dark:border-white/10 z-30 max-h-44 overflow-y-auto p-1.5"></div>
@@ -568,6 +572,8 @@
           placeholder="Wpisz nazwę lub alias (np. gp, prezes, tomek)..."
           onfocus="renderPersonDropdown('dp')"
           oninput="renderPersonDropdown('dp')"
+          onkeydown="handlePersonSearchKeydown('dp', event)"
+          onblur="closePersonDropdown('dp')"
           class="w-full text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none" />
         <input type="hidden" id="dpPersonId" />
         <div id="dpPersonDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-[#252528] rounded-2xl shadow-xl border border-black/5 dark:border-white/10 z-30 max-h-44 overflow-y-auto p-1.5"></div>
@@ -4627,7 +4633,8 @@
         if (wfInp && wfDrop) {
           wfInp.addEventListener('focus', () => renderPersonDropdown('pipWf', doc));
           wfInp.addEventListener('input', () => renderPersonDropdown('pipWf', doc));
-          wfInp.addEventListener('blur', () => setTimeout(() => wfDrop.classList.add('hidden'), 150));
+          wfInp.addEventListener('keydown', (e) => handlePersonSearchKeydown('pipWf', e, doc));
+          wfInp.addEventListener('blur', () => closePersonDropdown('pipWf', doc));
         }
 
         if (confirmBtn) {
@@ -4862,7 +4869,10 @@
           if (!inp || !drop) return;
           inp.addEventListener('focus', () => renderPersonDropdown(prefix, doc));
           inp.addEventListener('input', () => renderPersonDropdown(prefix, doc));
-          inp.addEventListener('blur', () => setTimeout(() => drop.classList.add('hidden'), 150));
+          inp.addEventListener('keydown', (e) => handlePersonSearchKeydown(prefix, e, doc));
+          inp.addEventListener('blur', () => closePersonDropdown(prefix, doc));
+          drop.classList.add('hidden');
+          drop.innerHTML = '';
         });
 
         const asapBtn = doc.getElementById('pipNtAsapBtn');
@@ -9359,7 +9369,7 @@
       const itemCls = isDark ? 'hover:bg-[#2C2C2E] text-white' : 'hover:bg-[#F5F5F7] text-[#1D1D1F]';
 
       let html = matches.map(p => `
-        <div data-person-id="${escapeHtml(p.id)}"
+        <div data-person-id="${escapeHtml(p.id)}" role="option" aria-selected="false"
           class="px-3 py-2 rounded-xl text-xs ${itemCls} cursor-pointer flex items-center justify-between">
           <span class="font-medium">${escapeHtml(p.canonicalName)}</span>
           ${p.roleOrDept ? `<span class="text-[11px] text-zinc-400">${escapeHtml(p.roleOrDept)}</span>` : ''}
@@ -9368,7 +9378,7 @@
 
       if (typed && !db.people.some(p => !p.archivedAt && (p.canonicalName || '').toLowerCase() === typed.toLowerCase())) {
         html += `
-          <div data-new-person="${escapeHtml(typed)}"
+          <div data-new-person="${escapeHtml(typed)}" role="option" aria-selected="false"
             class="px-3 py-2 mt-1 rounded-xl text-xs ${isDark ? 'bg-[#2C2C2E] text-white' : 'bg-[#F5F5F7] text-[#1D1D1F]'} font-medium cursor-pointer hover:opacity-80">
             + Dodaj „${escapeHtml(typed)}” do słownika osób
           </div>
@@ -9389,7 +9399,86 @@
           createPersonInline(prefix, addEl.getAttribute('data-new-person'), doc);
         });
       }
+      dropEl.querySelectorAll('[data-person-id], [data-new-person]').forEach((el, i) => {
+        el.addEventListener('mouseenter', () => setPersonHighlight(dropEl, i, isDark));
+      });
       dropEl.classList.remove('hidden');
+      setPersonHighlight(dropEl, typed && matches.length ? 0 : -1, isDark);
+    }
+
+    // Nowy indeks podświetlenia listy podpowiedzi osób po klawiszu strzałki
+    function movePersonHighlight(current, count, key) {
+      if (count === 0) return -1;
+      if (key === 'ArrowDown') return current < 0 ? 0 : Math.min(current + 1, count - 1);
+      if (key === 'ArrowUp') return Math.max(current - 1, 0);
+      return current;
+    }
+
+    function setPersonHighlight(dropEl, index, isDark) {
+      if (!dropEl) return;
+      const items = Array.from(dropEl.querySelectorAll('[data-person-id], [data-new-person]'));
+      const hl = (isDark ? ['bg-[#2C2C2E]'] : ['bg-[#F5F5F7]']);
+      dropEl.dataset.active = String(index);
+      items.forEach((el, i) => {
+        const on = i === index;
+        el.setAttribute('aria-selected', on ? 'true' : 'false');
+        el.classList.toggle(hl[0], on);
+      });
+    }
+
+    function resetPersonDropdown(prefix, doc = document) {
+      const drop = doc.getElementById(prefix + 'PersonDropdown');
+      if (!drop) return;
+      drop.innerHTML = '';
+      drop.dataset.active = '-1';
+      drop.classList.add('hidden');
+    }
+
+    function closePersonDropdown(prefix, doc = document) {
+      const drop = doc.getElementById(prefix + 'PersonDropdown');
+      if (drop) drop.classList.add('hidden');
+    }
+
+    function handlePersonSearchKeydown(prefix, e, doc = document) {
+      const dropEl = doc.getElementById(prefix + 'PersonDropdown');
+      if (!dropEl) return;
+      const open = !dropEl.classList.contains('hidden');
+      const isDark = doc.documentElement.classList.contains('dark');
+      const items = () => Array.from(dropEl.querySelectorAll('[data-person-id], [data-new-person]'));
+      const active = () => {
+        const n = parseInt(dropEl.dataset.active, 10);
+        return Number.isNaN(n) ? -1 : n;
+      };
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!open) renderPersonDropdown(prefix, doc);
+        const list = items();
+        const next = movePersonHighlight(active(), list.length, e.key);
+        setPersonHighlight(dropEl, next, isDark);
+        if (list[next] && list[next].scrollIntoView) list[next].scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (!open) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        const el = items()[active()];
+        if (el && el.hasAttribute('data-person-id')) selectPersonFromDropdown(prefix, el.getAttribute('data-person-id'), doc);
+        else if (el && el.hasAttribute('data-new-person')) createPersonInline(prefix, el.getAttribute('data-new-person'), doc);
+        else closePersonDropdown(prefix, doc);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const el = items()[active()];
+        if (el && el.hasAttribute('data-person-id')) selectPersonFromDropdown(prefix, el.getAttribute('data-person-id'), doc);
+        else closePersonDropdown(prefix, doc);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closePersonDropdown(prefix, doc);
+      }
     }
 
     function selectPersonFromDropdown(prefix, personId, doc = document) {
@@ -10337,6 +10426,8 @@
       dupochronContext.taskId = taskId;
       dupochronContext.mode = mode;
       dupochronContext.pendingFormChanges = false;
+      dupochronContext.completeAfter = false;
+      resetPersonDropdown('dp');
 
       document.getElementById('dupochronTaskTitle').textContent = t.title;
       const dateSection = document.getElementById('dupochronDateSection');
@@ -10635,6 +10726,8 @@
       catSelect.innerHTML = `<option value="">Bez kategorii</option>` +
         db.categories.map(c => `<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join('');
 
+      resetPersonDropdown('tm');
+      resetPersonDropdown('tmWaiting');
       const delBtn = document.getElementById('tmDeleteBtn');
       const dropBtn = document.getElementById('tmDropBtn');
       const goalSelect = document.getElementById('tmGoalId');
