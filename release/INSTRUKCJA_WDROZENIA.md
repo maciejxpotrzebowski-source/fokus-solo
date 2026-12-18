@@ -7,6 +7,17 @@
 
 ---
 
+## 0o. Aktualizacja (grudzień 2026): klawiatura i poprawki
+
+Bez zmian w pliku bazy `fokus-db.json`; wystarczy podmienić `Fokus.html`.
+
+- Osobę w podpowiedziach wybierasz strzałkami `↑ ↓`, `Enter` albo `Tab` (jak w Excelu); `Esc` zamyka listę, a lista zamyka się też po opuszczeniu pola.
+- `Esc` najpierw zamyka otwarte menu (•••, filtr, ustawienia, menu stopera), dopiero potem okno.
+- `Enter` zapisuje w komentarzu Dupochronu, w polach nowej osoby i kategorii oraz w nazwie spotkania.
+- Okno Dupochronu po edycji zadania ma „Wróć do edycji” (nic nie zapisuje); zapis bez powodu to „Pomiń powód”. Okno samego ASAP pyta tylko o osobę i powód.
+- Formularz edycji ma przycisk „Ukończ zadanie”; własna estymacja to pole w miejscu zamiast osobnego okna.
+- Poprawione teksty (Czekam na, stoper, Ustawienia), klepsydra w Planie i Zamknięciu dnia, pasek filtrów bez ucinania, wyraźniejsze pola w Słownikach, przyciski w kafelku 01.
+
 ## 0n. Aktualizacja (grudzień 2026): spójność wizualna
 
 * **Kropka tylko dla pilności:** kropka 6 px oznacza pilność w zwartych wierszach; na liście, w kafelku „Teraz robię” i w formularzach pilność jest napisana słowem (Pilne / Niepilne), a ASAP widać tylko na przełączniku. Kategorie, ćwiartki macierzy i mini-kalendarz nie mają kolorowych kropek.
