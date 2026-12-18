@@ -5960,6 +5960,8 @@
       const canvas = document.getElementById('mainCanvas');
       const prevScroll = canvas ? canvas.scrollTop : 0;
       // Otwarty edytor komórki: zapamiętaj wpis i wyłącz jego blur, żeby usunięcie elementu nie zapisało zmiany drugi raz
+      const renameEl = document.getElementById('stepRenameInput');
+      if (renameEl) { if (stepRename) stepRename.draft = renameEl.value; renameEl.onblur = null; renameEl.removeAttribute('onblur'); }
       if (db.activeView !== 'ALL_TASKS') allTasksState.inlineEdit = null;
       if (canvas && allTasksState.inlineEdit) {
         syncInlineEditDraft();
@@ -5986,6 +5988,7 @@
         if (canvas) canvas.scrollTop = prevScroll;
       }
       if (db.activeView === 'ALL_TASKS' && allTasksState.inlineEdit) focusInlineEditor();
+      if (stepRename) focusStepRenameInput();
 
       updateTimerUI();
       updatePiPWindow();
@@ -6364,37 +6367,53 @@
           <div class="space-y-2">
             ${(() => {
               const arr = arrangeMilestonesForDisplay(milestones, getCompletedStepsMode(), getRecentlyCheckedIds());
-              const row = m => `
-              <div onclick="toggleMilestone('${t.id}', '${m.id}')" data-step-id="${m.id}"
-                class="group flex items-center justify-between py-1.5 px-2 -mx-2 rounded-xl hover:bg-[#F5F5F7]/70 dark:hover:bg-[#2C2C2E]/40 cursor-pointer transition">
-                <div class="flex items-center gap-3">
-                  <span class="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] transition ${
+              const row = (m, pos) => {
+                const canMove = !!pos; // kroki w zwiniętej grupie „Wykonane” nie mają strzałek
+                const arrowCls = 'w-5 h-5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 text-zinc-300 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center text-[11px] transition';
+                const renaming = stepRename && stepRename.taskId === t.id && stepRename.id === m.id;
+                return `
+              <div onclick="onStepRowClick(event, '${t.id}', '${m.id}')" onkeydown="onStepRowKeydown(event, '${t.id}', '${m.id}')" data-step-id="${m.id}" tabindex="0"
+                class="group flex items-center justify-between py-1.5 px-2 -mx-2 rounded-xl hover:bg-[#F5F5F7]/70 dark:hover:bg-[#2C2C2E]/40 cursor-pointer transition focus:outline-none focus-visible:ring-2 focus-visible:ring-black/10 dark:focus-visible:ring-white/20">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <span data-step-check class="w-4 h-4 shrink-0 rounded-full border flex items-center justify-center text-[10px] transition ${
                     m.isDone
                       ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white dark:bg-white dark:border-white dark:text-[#1D1D1F]'
                       : (m.id === arr.nextId ? 'border-zinc-500 dark:border-zinc-300' : 'border-zinc-300 dark:border-zinc-600')
                   }">
                     ${m.isDone ? '✓' : ''}
                   </span>
-                  <span class="text-xs sm:text-[13px] ${m.isDone
+                  ${renaming ? `<input id="stepRenameInput" type="text" value="${escapeHtml(stepRename.draft)}" onclick="event.stopPropagation()" ondblclick="event.stopPropagation()"
+                    oninput="stepRename.draft = this.value" onkeydown="onStepRenameKeydown(event)" onblur="commitStepRename()"
+                    class="flex-1 min-w-0 text-xs sm:text-[13px] px-2 py-0.5 rounded-lg bg-[#F5F5F7] dark:bg-[#2C2C2E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />` : `
+                  <span data-step-title ondblclick="startStepRename(event, '${t.id}', '${m.id}')" title="Podwójne kliknięcie: zmień nazwę" class="text-xs sm:text-[13px] ${m.isDone
                     ? 'line-through text-zinc-400 dark:text-zinc-500'
                     : (m.id === arr.nextId ? 'font-semibold text-[#1D1D1F] dark:text-white' : 'text-zinc-800 dark:text-zinc-100')}">
                     ${escapeHtml(m.title)}
-                  </span>
-                  ${m.id === arr.nextId && milestones.length > 1 ? '<span class="text-[10px] text-zinc-400">następny krok</span>' : ''}
+                  </span>`}
+                  ${m.id === arr.nextId && milestones.length > 1 && !renaming ? '<span class="text-[10px] text-zinc-400">następny krok</span>' : ''}
                 </div>
-                <button onclick="event.stopPropagation(); deleteMilestone('${t.id}', '${m.id}')"
-                  class="opacity-0 group-hover:opacity-100 text-xs text-zinc-300 hover:text-rose-500 px-1.5 transition">
-                  ×
-                </button>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  ${canMove ? `
+                  <button type="button" tabindex="-1" onclick="event.stopPropagation(); moveMilestone('${t.id}', '${m.id}', -1)" title="Przesuń wyżej" ${pos.first ? 'disabled' : ''}
+                    class="opacity-0 ${pos.first ? 'group-hover:opacity-30 cursor-not-allowed pointer-events-none' : 'group-hover:opacity-100'} ${arrowCls}">↑</button>
+                  <button type="button" tabindex="-1" onclick="event.stopPropagation(); moveMilestone('${t.id}', '${m.id}', 1)" title="Przesuń niżej" ${pos.last ? 'disabled' : ''}
+                    class="opacity-0 ${pos.last ? 'group-hover:opacity-30 cursor-not-allowed pointer-events-none' : 'group-hover:opacity-100'} ${arrowCls}">↓</button>
+                  ` : ''}
+                  <button type="button" tabindex="-1" onclick="event.stopPropagation(); deleteMilestoneWithUndo('${t.id}', '${m.id}')"
+                    class="opacity-0 group-hover:opacity-100 text-xs text-zinc-300 hover:text-rose-500 px-1.5 transition">
+                    ×
+                  </button>
+                </div>
               </div>`;
+              };
               const expanded = expandedDoneSteps.has(t.id);
-              return arr.visible.map(row).join('') + (arr.doneGroup.length ? `
+              return arr.visible.map((m, i) => row(m, { first: i === 0, last: i === arr.visible.length - 1 })).join('') + (arr.doneGroup.length ? `
                 <button type="button" id="card01DoneStepsToggle" onclick="toggleDoneStepsExpanded('${t.id}')"
                   class="flex items-center gap-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition">
                   <span class="font-mono">${expanded ? '▾' : '▸'}</span>
                   <span>✓ Wykonane (${arr.doneGroup.length})</span>
                 </button>
-                ${expanded ? `<div class="pl-3 border-l border-black/5 dark:border-white/10">${arr.doneGroup.map(row).join('')}</div>` : ''}
+                ${expanded ? `<div class="pl-3 border-l border-black/5 dark:border-white/10">${arr.doneGroup.map(m => row(m, null)).join('')}</div>` : ''}
               ` : '');
             })()}
 
@@ -6420,10 +6439,19 @@
       `;
     }
 
+    // Historia zmian zadania w kafelku 01: zwarta oś czasu (wiersze, nie karty); stan filtra tylko w pamięci
+    let historyImportantOnly = false;
+    function toggleHistoryImportant() {
+      historyImportantOnly = !historyImportantOnly;
+      renderApp();
+    }
+
     function renderCard01AuditHistory(t) {
-      const logs = t.auditLog || [];
+      const allLogs = t.auditLog || [];
+      const logs = historyImportantOnly ? allLogs.filter(isImportantAuditEntry) : allLogs;
+      const pad2 = n => String(n).padStart(2, '0');
       return `
-        <div class="space-y-4 fade-in">
+        <div class="space-y-3 fade-in">
           <!-- Dodawanie ręcznego wpisu audytowego -->
           <div class="flex gap-2">
             <input id="manualAuditInput" type="text" placeholder="Dodaj notatkę do historii (np. Ustalenie z rozmowy z szefem)..."
@@ -6435,25 +6463,37 @@
             </button>
           </div>
 
-          <!-- Oś czasu Audit Log (Append-Only) -->
-          <div class="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
-            ${logs.length === 0 ? `
+          <div class="flex items-center">
+            <button type="button" id="historyImportantToggle" onclick="toggleHistoryImportant()" title="Ukrywa odhaczanie kroków"
+              class="px-3 py-1 rounded-full text-[11px] transition ${historyImportantOnly
+                ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] font-medium'
+                : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-zinc-600 dark:text-zinc-300 hover:opacity-80'}">
+              Tylko ważne zmiany
+            </button>
+          </div>
+
+          <!-- Oś czasu Audit Log (Append-Only) — przewija cały kafelek -->
+          <div>
+            ${allLogs.length === 0 ? `
               <div class="text-xs text-zinc-400 py-4 text-center">Brak wpisów w historii tego zadania.</div>
+            ` : logs.length === 0 ? `
+              <div class="text-xs text-zinc-400 py-4 text-center">Brak ważnych zmian.</div>
             ` : logs.map(log => {
               const initiator = log.initiatedByPersonId ? getPerson(log.initiatedByPersonId).canonicalName : null;
-              const dateStr = new Date(log.timestamp).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+              const d = new Date(log.timestamp);
+              const dateStr = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+              const isDp = isDupochronAuditEntry(log);
+              const hasValues = (log.oldValue && log.newValue) || log.changeType === 'GOAL_CHANGED';
+              const textCls = isDp ? 'font-medium text-[#1D1D1F] dark:text-white' : 'text-zinc-600 dark:text-zinc-300';
               return `
-                <div class="p-3 rounded-2xl bg-[#F5F5F7]/80 dark:bg-[#2C2C2E]/40 text-xs space-y-1">
-                  <div class="flex items-center justify-between text-[11px] text-zinc-400">
-                    <span class="font-mono">${dateStr}</span>
-                    ${initiator ? `<span class="font-medium text-zinc-600 dark:text-zinc-300">Inicjator: ${escapeHtml(initiator)}</span>` : ''}
+                <div class="flex gap-3 py-1.5 border-b border-black/[0.04] dark:border-white/[0.05] text-xs">
+                  <span class="font-mono text-[11px] text-zinc-400 shrink-0">${dateStr}</span>
+                  <div class="min-w-0 flex-1 leading-relaxed ${textCls}">
+                    <div>${hasValues
+                      ? `${escapeHtml(log.fieldChanged || 'Zmiana')}: <span class="font-mono text-zinc-400 line-through">${escapeHtml(formatAuditValue(log, log.oldValue))}</span> → <span class="font-mono">${escapeHtml(formatAuditValue(log, log.newValue))}</span>`
+                      : escapeHtml(log.reasonComment || '')}${initiator ? ` <span class="font-normal text-zinc-500">· ${escapeHtml(initiator)}</span>` : ''}</div>
+                    ${hasValues && log.reasonComment ? `<div class="text-[11px] font-normal text-zinc-500">${escapeHtml(log.reasonComment)}</div>` : ''}
                   </div>
-                  ${(log.oldValue && log.newValue) || log.changeType === 'GOAL_CHANGED' ? `
-                    <div class="font-medium text-zinc-800 dark:text-zinc-100">
-                      ${escapeHtml(log.fieldChanged || 'Zmiana')}: <span class="font-mono text-zinc-400 line-through">${escapeHtml(formatAuditValue(log, log.oldValue))}</span> → <span class="font-mono">${escapeHtml(formatAuditValue(log, log.newValue))}</span>
-                    </div>
-                  ` : ''}
-                  ${log.reasonComment ? `<div class="text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(log.reasonComment)}</div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -10185,6 +10225,129 @@
       t.checklist = t.milestones;
       saveDatabase();
       renderApp();
+    }
+
+    // Kroki w kafelku 01: pojedyncze kliknięcie w tytuł z opóźnieniem (dwuklik = zmiana nazwy, bez podwójnego przełączenia)
+    const STEP_CLICK_DELAY_MS = 250;
+    let stepClickTimer = null;
+    let stepRename = null; // { taskId, id, draft } — trwa zmiana nazwy kroku
+
+    function onStepRowClick(ev, taskId, milestoneId) {
+      const target = ev && ev.target;
+      const onTitle = !!(target && target.closest && target.closest('[data-step-title]'));
+      clearTimeout(stepClickTimer);
+      stepClickTimer = null;
+      if (onTitle) {
+        stepClickTimer = setTimeout(() => { stepClickTimer = null; toggleMilestone(taskId, milestoneId); }, STEP_CLICK_DELAY_MS);
+      } else {
+        toggleMilestone(taskId, milestoneId);
+      }
+    }
+
+    function onStepRowKeydown(ev, taskId, milestoneId) {
+      if (ev.target !== ev.currentTarget) return; // pole zmiany nazwy i przyciski mają własną obsługę
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        toggleMilestone(taskId, milestoneId);
+        focusStepRow(milestoneId);
+      } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
+        ev.preventDefault();
+        deleteMilestoneWithUndo(taskId, milestoneId);
+      }
+    }
+
+    function focusStepRow(milestoneId) {
+      const el = Array.from(document.querySelectorAll('[data-step-id]')).find(x => x.getAttribute('data-step-id') === milestoneId);
+      if (el) el.focus();
+    }
+
+    function startStepRename(ev, taskId, milestoneId) {
+      if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+      clearTimeout(stepClickTimer);
+      stepClickTimer = null;
+      const t = db.tasks.find(x => x.id === taskId);
+      const m = t && (t.milestones || t.checklist || []).find(x => x.id === milestoneId);
+      if (!m) return;
+      stepRename = { taskId, id: milestoneId, draft: m.title };
+      renderApp();
+    }
+
+    function focusStepRenameInput() {
+      const el = document.getElementById('stepRenameInput');
+      if (!el) return;
+      el.focus();
+      try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {}
+    }
+
+    function commitStepRename() {
+      if (!stepRename) return;
+      const r = stepRename;
+      const el = document.getElementById('stepRenameInput');
+      const text = el ? el.value : r.draft;
+      stepRename = null;
+      editMilestone(r.taskId, r.id, text); // pusta nazwa nic nie zmienia
+      renderApp();
+    }
+
+    function onStepRenameKeydown(ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const id = stepRename && stepRename.id;
+        commitStepRename();
+        if (id) focusStepRow(id);
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const id = stepRename && stepRename.id;
+        stepRename = null;
+        renderApp();
+        if (id) focusStepRow(id);
+      }
+    }
+
+    // Przesuwa krok o jedną pozycję w kolejności wyświetlanej (zamiana miejscami z sąsiadem); bez wpisu w historii
+    function moveMilestone(taskId, milestoneId, dir) {
+      if (!requireDb()) return;
+      const t = db.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      const list = t.milestones || t.checklist || [];
+      const arr = arrangeMilestonesForDisplay(list, getCompletedStepsMode(), getRecentlyCheckedIds());
+      const i = arr.visible.findIndex(m => m.id === milestoneId);
+      const neighbor = arr.visible[i + (dir < 0 ? -1 : 1)];
+      if (i === -1 || !neighbor) return;
+      t.milestones = moveMilestoneInList(list, milestoneId, neighbor.id);
+      t.checklist = t.milestones;
+      saveDatabase();
+      renderApp();
+      focusStepRow(milestoneId);
+    }
+
+    // Usunięcie kroku z możliwością cofnięcia (ten sam krok wraca na to samo miejsce); bez wpisu w historii
+    function deleteMilestoneWithUndo(taskId, milestoneId) {
+      if (!requireDb()) return;
+      const t = db.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      const list = t.milestones || t.checklist || [];
+      const idx = list.findIndex(m => m.id === milestoneId);
+      if (idx === -1) return;
+      const removed = list[idx];
+      deleteMilestone(taskId, milestoneId);
+      showToast('Usunięto krok', {
+        actionLabel: 'Cofnij',
+        durationMs: 6000,
+        onAction: () => {
+          const tt = db.tasks.find(x => x.id === taskId);
+          if (!tt) return;
+          const cur = tt.milestones || [];
+          if (cur.some(m => m.id === removed.id)) return;
+          cur.splice(Math.min(idx, cur.length), 0, removed);
+          tt.milestones = cur;
+          tt.checklist = cur;
+          saveDatabase();
+          renderApp();
+        }
+      });
     }
 
     function deleteMilestone(taskId, milestoneId) {
