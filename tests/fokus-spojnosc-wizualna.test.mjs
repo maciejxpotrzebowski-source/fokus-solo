@@ -43,7 +43,7 @@ describe('Kolory: tylko neutralne poza ostrzeżeniami', () => {
 
 describe('Teksty', () => {
   const forbidden = [
-    '● Pilne', 'Overtime: +', 'w tym +${m.overtimeMin}', '>Deadline<', 'Deadline (opcjonalny)', '1. Co jest do zrobienia', '5. Kroki milowe',
+    '● Pilne', '○ Niepilne', 'Ustawienia Wyglądu i Motywu', 'Pływający Stoper', 'Overtime: +', 'w tym +${m.overtimeMin}', '>Deadline<', 'Deadline (opcjonalny)', '1. Co jest do zrobienia', '5. Kroki milowe',
     'Słownik Osób i Aliasów Wyszukiwania', 'Słownik Kategorii Pracy', 'Bilans Tygodnia (ALPEN)', 'Zasoby Czasu', 'Dni Wolne od Pracy',
     'Baza Wiedzy & Architektura Produktywności', 'Przewodnik po Metodykach FOKUS SOLO', 'Eat That Frog (Żaba Dnia)',
     'Budżet ALPEN (5h Skupienia)', 'Eisenhower & Dni Robocze', 'Standard Operacyjny', 'Rytuał Dnia Analityka (Krok po Kroku)',

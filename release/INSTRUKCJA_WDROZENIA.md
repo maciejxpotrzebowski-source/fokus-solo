@@ -7,13 +7,24 @@
 
 ---
 
+## 0o. Aktualizacja (grudzień 2026): klawiatura i poprawki
+
+Bez zmian w pliku bazy `fokus-db.json`; wystarczy podmienić `Fokus.html`.
+
+- Osobę w podpowiedziach wybierasz strzałkami `↑ ↓`, `Enter` albo `Tab` (jak w Excelu); `Esc` zamyka listę, a lista zamyka się też po opuszczeniu pola.
+- `Esc` najpierw zamyka otwarte menu (•••, filtr, ustawienia, menu stopera), dopiero potem okno.
+- `Enter` zapisuje w komentarzu Dupochronu, w polach nowej osoby i kategorii oraz w nazwie spotkania.
+- Okno Dupochronu po edycji zadania ma „Wróć do edycji” (nic nie zapisuje); zapis bez powodu to „Pomiń powód”. Okno samego ASAP pyta tylko o osobę i powód.
+- Formularz edycji ma przycisk „Ukończ zadanie”; własna estymacja to pole w miejscu zamiast osobnego okna.
+- Poprawione teksty (Czekam na, stoper, Ustawienia), klepsydra w Planie i Zamknięciu dnia, pasek filtrów bez ucinania, wyraźniejsze pola w Słownikach, przyciski w kafelku 01.
+
 ## 0n. Aktualizacja (grudzień 2026): spójność wizualna
 
 * **Kropka tylko dla pilności:** kropka 6 px oznacza pilność w zwartych wierszach; na liście, w kafelku „Teraz robię” i w formularzach pilność jest napisana słowem (Pilne / Niepilne), a ASAP widać tylko na przełączniku. Kategorie, ćwiartki macierzy i mini-kalendarz nie mają kolorowych kropek.
 * **Neutralne kolory:** koniec z niebieskim i fioletowym; zostają kolory ostrzeżeń, Overtime i logo.
-* **Lista mieści się przy 1280 px:** krótki termin po terminie (`10 lis · −24 dni rob.`), węższe kolumny „Zadanie” i „Kategoria”, filtry bez „: Wszystkie”.
+* **Lista mieści się przy 1280 px:** krótki termin po terminie (`10 lis · −24 dni rob.`), węższe kolumny „Zadanie” i „Kategoria”, filtry bez „: Wszystkie”; przy kilku wybranych wartościach filtr pokazuje samą liczbę („Status: 3”), a pełną listę w dymku.
 * **Budżet dnia (kafelek 02):** w jednej linii `zajęte / 5h`, pod paskiem `zadania · spotkania · bufor`.
-* **Teksty:** zaktualizowana Instrukcja, nagłówki pisane zdaniowo, formularz bez numerów, „Termin” zamiast „Deadline”, „Overtime” bez znaku „+”.
+* **Teksty:** zaktualizowana Instrukcja, nagłówki pisane zdaniowo (także w Ustawieniach), formularz bez numerów i symboli przy pilności, „Termin” zamiast „Deadline”, „Overtime” bez znaku „+”. Ranking zadań w Raportach bez oznaczenia ASAP.
 * **Dane:** bez zmian w pliku bazy.
 
 ---
