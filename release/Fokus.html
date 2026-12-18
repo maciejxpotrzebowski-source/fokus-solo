@@ -5959,6 +5959,12 @@
 
       const canvas = document.getElementById('mainCanvas');
       const prevScroll = canvas ? canvas.scrollTop : 0;
+      // Otwarty edytor komórki: zapamiętaj wpis i wyłącz jego blur, żeby usunięcie elementu nie zapisało zmiany drugi raz
+      if (db.activeView !== 'ALL_TASKS') allTasksState.inlineEdit = null;
+      if (canvas && allTasksState.inlineEdit) {
+        syncInlineEditDraft();
+        canvas.querySelectorAll('[data-edit-key]').forEach(el => el.removeAttribute('data-edit-key'));
+      }
       if (db.activeView === 'DAY') {
         canvas.className = 'flex-1 max-w-[1800px] w-full mx-auto px-4 sm:px-8 lg:px-10 py-4 lg:py-5 min-h-0 flex flex-col lg:overflow-hidden';
         canvas.innerHTML = renderMyDayBento();
@@ -5979,6 +5985,7 @@
         }
         if (canvas) canvas.scrollTop = prevScroll;
       }
+      if (db.activeView === 'ALL_TASKS' && allTasksState.inlineEdit) focusInlineEditor();
 
       updateTimerUI();
       updatePiPWindow();
@@ -6607,7 +6614,10 @@
       sortDir: 'asc',
       density: 'comfortable',
       openFilter: null,   // klucz otwartego menu filtra wielokrotnego wyboru
-      savingView: false   // czy pokazujemy pole „nazwa widoku”
+      savingView: false,  // czy pokazujemy pole „nazwa widoku”
+      editMode: false,    // tryb „Edytuj w tabeli” (tylko w pamięci)
+      selectedTaskId: null, // zaznaczony wiersz w trybie edycji
+      inlineEdit: null    // { taskId, field, draft, personId } — otwarty edytor komórki
     };
 
     const TASK_STATUS_OPTIONS = [
@@ -6731,6 +6741,290 @@
     function toggleAllTasksDensity() {
       allTasksState.density = allTasksState.density === 'compact' ? 'comfortable' : 'compact';
       renderApp();
+    }
+
+    // =========================================================================
+    // TRYB „EDYTUJ W TABELI” (lista „Wszystkie zadania”): edycja komórek jednym kliknięciem
+    // =========================================================================
+    function toggleAllTasksEditMode() {
+      allTasksState.editMode = !allTasksState.editMode;
+      allTasksState.inlineEdit = null;      // wyłączenie zamyka edytor bez zapisu
+      allTasksState.selectedTaskId = null;
+      allTasksState.rowMenuTaskId = null;
+      renderApp();
+    }
+
+    // Zaznaczenie wiersza (mousedown i click); zatwierdza otwarty edytor, ale nie rusza kliknięć w sam edytor i w przyciski
+    function selectAllTasksRow(taskId, ev, isClick) {
+      if (!allTasksState.editMode) return;
+      const target = ev && ev.target;
+      if (target && target.closest && target.closest('[data-inline-editor], button, a, input, select, [data-status-cell]')) return;
+      const open = allTasksState.inlineEdit;
+      if (isClick && open && open.taskId === taskId) return;
+      if (open) commitInlineEdit();
+      if (allTasksState.selectedTaskId === taskId && !open) return;
+      allTasksState.selectedTaskId = taskId;
+      renderApp();
+    }
+
+    // Status: kliknięcie otwiera to samo menu co •••
+    function openRowStatusMenu(taskId) {
+      if (!allTasksState.editMode) return;
+      if (allTasksState.inlineEdit) commitInlineEdit();
+      allTasksState.selectedTaskId = taskId;
+      allTasksState.rowMenuTaskId = taskId;
+      renderApp();
+    }
+
+    function getInlineEditCurrent(t, field) {
+      if (field === 'title') return t.title || '';
+      if (field === 'category') return t.categoryId || '';
+      if (field === 'urgency') return getTaskPriority(t).level === 'NOT_URGENT' ? 'NOT_URGENT' : 'URGENT';
+      if (field === 'importance') return getTaskPriority(t).isImportant ? 'IMPORTANT' : 'NOT_IMPORTANT';
+      if (field === 'dueDate') return t.dueDate || '';
+      if (field === 'estimate') return t.estimatedMinutes ? String(t.estimatedMinutes) : '';
+      return '';
+    }
+
+    function startInlineEdit(taskId, field, ev) {
+      if (!allTasksState.editMode) return;
+      if (ev) {
+        if (ev.button !== undefined && ev.button !== 0) return;
+        ev.preventDefault();   // fokus zostaje w nowym edytorze
+        ev.stopPropagation();
+      }
+      const t = db.tasks.find(x => x.id === taskId);
+      if (!t || !canInlineEditCell(t, field)) return;
+      const open = allTasksState.inlineEdit;
+      if (open && open.taskId === taskId && open.field === field) return;
+      if (open) {
+        commitInlineEdit();
+        if (activeModalsStack.length > 0) return;
+      }
+      allTasksState.rowMenuTaskId = null;
+      allTasksState.selectedTaskId = taskId;
+      const ie = { taskId, field, draft: getInlineEditCurrent(t, field), personId: '' };
+      if (field === 'person') {
+        const pid = t.requesterPersonId || t.personId || '';
+        const p = getPerson(pid);
+        ie.personId = p.isPlaceholder ? '' : p.id;
+        ie.draft = p.isPlaceholder ? '' : p.canonicalName;
+      }
+      allTasksState.inlineEdit = ie;
+      renderApp();
+    }
+
+    // Ustawia fokus w edytorze komórki (kursor na końcu tekstu); wywoływane po każdym rysowaniu listy z otwartym edytorem
+    function focusInlineEditor() {
+      const ie = allTasksState.inlineEdit;
+      if (!ie) return;
+      const el = document.getElementById(ie.field === 'person' ? 'iePersonSearch' : 'inlineEditInput');
+      if (!el) return;
+      el.focus();
+      if (el.type === 'text') {
+        const pos = typeof ie.sel === 'number' ? Math.min(ie.sel, el.value.length) : el.value.length;
+        try { el.setSelectionRange(pos, pos); } catch (_) {}
+      }
+    }
+
+    // Przenosi zawartość pola edytora do inlineEdit (żeby ponowne rysowanie nie gubiło wpisu)
+    function syncInlineEditDraft() {
+      const ie = allTasksState.inlineEdit;
+      if (!ie) return;
+      if (ie.field === 'person') {
+        const search = document.getElementById('iePersonSearch');
+        const hidden = document.getElementById('iePersonId');
+        if (search) { ie.draft = search.value; ie.personId = hidden ? hidden.value : ''; ie.sel = search.selectionStart; }
+        return;
+      }
+      const el = document.getElementById('inlineEditInput');
+      if (el && el.value !== undefined) {
+        ie.draft = el.value;
+        if (el.type === 'text') ie.sel = el.selectionStart;
+      }
+    }
+
+    function onInlineEditInput(el) {
+      const ie = allTasksState.inlineEdit;
+      if (!ie) return;
+      ie.draft = el.value;
+      if (el.type === 'text') ie.sel = el.selectionStart;
+    }
+
+    function onInlineEditSelectChange() {
+      commitInlineEdit();
+    }
+
+    function positionInlineEditDropdown() {
+      const input = document.getElementById('iePersonSearch');
+      const drop = document.getElementById('iePersonDropdown');
+      if (!input || !drop || drop.classList.contains('hidden')) return;
+      const r = input.getBoundingClientRect();
+      const h = Math.min(drop.scrollHeight || 200, 224);
+      const below = window.innerHeight - r.bottom;
+      drop.style.left = Math.min(r.left, Math.max(8, window.innerWidth - 232)) + 'px';
+      if (below < h + 12 && r.top > h + 12) {
+        drop.style.top = 'auto';
+        drop.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+      } else {
+        drop.style.bottom = 'auto';
+        drop.style.top = (r.bottom + 4) + 'px';
+      }
+    }
+
+    function onInlineEditPersonInput(el) {
+      const ie = allTasksState.inlineEdit;
+      if (ie) { ie.draft = el.value; ie.sel = el.selectionStart; }
+      renderPersonDropdown('ie');
+      positionInlineEditDropdown();
+    }
+
+    function onInlineEditBlur(el) {
+      const ie = allTasksState.inlineEdit;
+      if (!ie || !el || el.getAttribute('data-edit-key') !== `${ie.taskId}:${ie.field}` || !document.body.contains(el)) return;
+      commitInlineEdit();
+    }
+
+    function onInlineEditKeydown(e) {
+      const ie = allTasksState.inlineEdit;
+      if (!ie) return;
+      let dropOpen = false;
+      if (ie.field === 'person') {
+        const drop = document.getElementById('iePersonDropdown');
+        dropOpen = !!drop && !drop.classList.contains('hidden');
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          handlePersonSearchKeydown('ie', e);
+          positionInlineEditDropdown();
+          return;
+        }
+        if (dropOpen && (e.key === 'Enter' || e.key === 'Escape')) {
+          handlePersonSearchKeydown('ie', e);
+          return;
+        }
+        if (dropOpen && e.key === 'Tab') handlePersonSearchKeydown('ie', e);
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        commitInlineEdit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        allTasksState.inlineEdit = null;
+        renderApp();
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        e.stopPropagation();
+        const { taskId, field } = ie;
+        const dir = e.shiftKey ? -1 : 1;
+        commitInlineEdit();
+        if (activeModalsStack.length > 0) return;
+        const t = db.tasks.find(x => x.id === taskId);
+        if (!t || !filterAllTasks(db.tasks, allTasksState).some(x => x.id === taskId)) return;
+        let next = getNextInlineEditField(field, dir);
+        while (next && !canInlineEditCell(t, next)) next = getNextInlineEditField(next, dir);
+        if (next) startInlineEdit(taskId, next);
+      }
+    }
+
+    // Zatwierdza otwarty edytor komórki i zamyka go. Termin idzie przez Dupochron, pilność i ważność przez applyTaskPriorityChanges.
+    function commitInlineEdit() {
+      const ie = allTasksState.inlineEdit;
+      if (!ie) return;
+      if (!requireDb()) { allTasksState.inlineEdit = null; renderApp(); return; }
+      syncInlineEditDraft();
+      allTasksState.inlineEdit = null;
+      const t = db.tasks.find(x => x.id === ie.taskId);
+      let changed = false;
+      let dupochron = null;
+      if (t && canInlineEditCell(t, ie.field)) {
+        const draft = ie.draft === undefined || ie.draft === null ? '' : String(ie.draft);
+        if (ie.field === 'title') {
+          const v = draft.trim();
+          if (v && v !== t.title) { t.title = v; changed = true; }
+        } else if (ie.field === 'person') {
+          const cur = t.requesterPersonId || t.personId || null;
+          if (ie.personId) {
+            if (ie.personId !== cur) { t.requesterPersonId = ie.personId; t.personId = ie.personId; changed = true; }
+          } else if (!draft.trim() && cur) {
+            t.requesterPersonId = null; t.personId = null; changed = true;
+          }
+        } else if (ie.field === 'category') {
+          const v = draft || null;
+          if (v !== (t.categoryId || null)) { t.categoryId = v; changed = true; }
+        } else if (ie.field === 'urgency') {
+          if (draft && draft !== getInlineEditCurrent(t, 'urgency')) changed = applyTaskPriorityChanges(t, { urgencyTag: draft }, {}) > 0 || changed;
+        } else if (ie.field === 'importance') {
+          if (draft && draft !== getInlineEditCurrent(t, 'importance')) changed = applyTaskPriorityChanges(t, { importance: draft }, {}) > 0 || changed;
+        } else if (ie.field === 'dueDate') {
+          const nd = draft || null;
+          if (nd !== (t.dueDate || null)) dupochron = { dueDate: nd, urgencyTag: t.urgencyTag, importance: t.importance, isAsap: !!t.isAsap };
+        } else if (ie.field === 'estimate') {
+          const n = clampEstimateMinutes(draft);
+          if (n !== null && n !== (parseInt(t.estimatedMinutes, 10) || null)) { t.estimatedMinutes = n; changed = true; }
+        }
+      }
+      if (changed) saveDatabase();
+      renderApp();
+      if (dupochron) openDupochronModal(t.id, 'DEADLINE', dupochron);
+    }
+
+    // Delete / Backspace na zaznaczonym wierszu: bez historii — usuń po potwierdzeniu, z historią — porzuć z powodem
+    async function deleteOrDropTask(taskId) {
+      if (!requireDb()) return;
+      const t = db.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      if (t.status === 'DONE' || t.status === 'DROPPED') {
+        showToast('Ukończonych i porzuconych zadań nie usuwa się');
+        return;
+      }
+      if (taskHasHistory(t)) {
+        await dropTask(taskId);
+        return;
+      }
+      if (!(await fokusConfirm('Zadanie nie ma jeszcze historii ani sesji. Tej operacji nie można cofnąć.', { title: 'Usunąć zadanie?', confirmLabel: 'Usuń', danger: true }))) return;
+      db.tasks = db.tasks.filter(x => x.id !== taskId);
+      if (allTasksState.selectedTaskId === taskId) allTasksState.selectedTaskId = null;
+      if (db.selectedTaskId === taskId) {
+        const remaining = getMyDayTasks();
+        db.selectedTaskId = remaining.length > 0 ? remaining[0].id : null;
+      }
+      saveDatabase();
+      showToast('Usunięto zadanie');
+      renderApp();
+    }
+
+    // Edytor komórki (HTML) dla wiersza w trybie edycji
+    function renderInlineEditor(t) {
+      const ie = allTasksState.inlineEdit;
+      const key = `${t.id}:${ie.field}`;
+      const base = 'text-xs px-2 py-1 rounded-lg bg-[#F5F5F7] dark:bg-[#2C2C2E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20';
+      const common = `data-edit-key="${key}" onkeydown="onInlineEditKeydown(event)" onblur="onInlineEditBlur(this)"`;
+      const draft = escapeHtml(ie.draft === undefined || ie.draft === null ? '' : String(ie.draft));
+      const opts = (list, cur) => list.map(o => `<option value="${escapeHtml(o.value)}" ${o.value === cur ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+      if (ie.field === 'title') {
+        return `<input id="inlineEditInput" data-inline-editor type="text" value="${draft}" ${common} oninput="onInlineEditInput(this)" class="w-full ${base}" />`;
+      }
+      if (ie.field === 'person') {
+        return `<div id="inlineEditInput" data-inline-editor data-edit-key="${key}" class="relative">
+          <input type="hidden" id="iePersonId" value="${escapeHtml(ie.personId || '')}" />
+          <input type="text" id="iePersonSearch" autocomplete="off" value="${draft}" placeholder="Dla kogo…" ${common} oninput="onInlineEditPersonInput(this)" class="w-36 ${base}" />
+          <div id="iePersonDropdown" class="hidden fixed z-50 min-w-[14rem] max-h-56 overflow-y-auto p-1.5 bg-white dark:bg-[#252528] rounded-2xl shadow-xl border border-black/5 dark:border-white/10"></div>
+        </div>`;
+      }
+      if (ie.field === 'category') {
+        return `<select id="inlineEditInput" data-inline-editor ${common} onchange="onInlineEditSelectChange()" class="max-w-[8rem] ${base}">${opts([{ value: '', label: 'Bez kategorii' }].concat(db.categories.map(c => ({ value: c.id, label: '#' + c.name }))), ie.draft || '')}</select>`;
+      }
+      if (ie.field === 'urgency') {
+        return `<select id="inlineEditInput" data-inline-editor ${common} onchange="onInlineEditSelectChange()" class="${base}">${opts([{ value: 'URGENT', label: 'Pilne' }, { value: 'NOT_URGENT', label: 'Niepilne' }], ie.draft)}</select>`;
+      }
+      if (ie.field === 'importance') {
+        return `<select id="inlineEditInput" data-inline-editor ${common} onchange="onInlineEditSelectChange()" class="${base}">${opts([{ value: 'IMPORTANT', label: 'Ważne' }, { value: 'NOT_IMPORTANT', label: 'Nieważne' }], ie.draft)}</select>`;
+      }
+      if (ie.field === 'dueDate') {
+        return `<input id="inlineEditInput" data-inline-editor type="date" value="${draft}" ${common} oninput="onInlineEditInput(this)" class="w-[8.5rem] ${base}" />`;
+      }
+      return `<span data-inline-editor class="inline-flex items-center gap-1"><input id="inlineEditInput" type="number" min="1" max="240" value="${draft}" ${common} oninput="onInlineEditInput(this)" class="w-16 font-mono ${base}" /><span class="text-[11px] text-zinc-400">min</span></span>`;
     }
 
     function onAllTasksSearchInput(input) {
@@ -7178,6 +7472,9 @@
           : '<span class="text-[#1D1D1F] dark:text-white font-bold ml-1">↓</span>';
       };
 
+      const editMode = !!allTasksState.editMode;
+      const ieOpen = allTasksState.inlineEdit;
+      const waitingOnlyView = (allTasksState.filters.status || []).length === 1 && allTasksState.filters.status[0] === 'WAITING_FOR';
       const isCompact = allTasksState.density === 'compact';
       const thPad = isCompact ? 'py-1.5 px-2 text-[10px]' : 'py-3 px-2 text-[11px]';
       const tdPad = isCompact ? 'py-1.5 px-2 text-[11px]' : 'py-2.5 px-2 text-xs';
@@ -7192,10 +7489,19 @@
                   Wszystkie zadania
                 </h1>
                 <p class="text-xs text-zinc-400 mt-0.5">
-                  Baza zadań z możliwością sortowania i filtrowania według dowolnego parametru
+                  ${editMode
+                    ? 'Kliknij komórkę, aby ją zmienić · Enter zapisuje · Esc anuluje · Tab następna komórka · Delete usuwa zaznaczone zadanie'
+                    : 'Baza zadań z możliwością sortowania i filtrowania według dowolnego parametru'}
                 </p>
               </div>
               <div class="flex items-center gap-2">
+                <button type="button" id="allTasksEditModeBtn" onclick="toggleAllTasksEditMode()" ${editMode ? 'onmousedown="allTasksState.inlineEdit = null"' : ''}
+                  title="${editMode ? 'Wyłącz tryb edycji tabeli' : 'Włącz edycję komórek jednym kliknięciem'}"
+                  class="px-3 py-1.5 rounded-full text-xs transition cursor-pointer inline-flex items-center gap-1.5 ${editMode
+                    ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] font-medium'
+                    : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-zinc-700 dark:text-zinc-200 hover:opacity-80'}">
+                  ${editMode ? 'Zakończ edycję' : `${icon('pencil')} Edytuj w tabeli`}
+                </button>
                 <button type="button" onclick="toggleAllTasksDensity()" title="Przełącz zagęszczenie wierszy tabeli (Komfortowy / Kompaktowy)"
                   class="px-3 py-1.5 rounded-full text-xs font-mono bg-[#F5F5F7] dark:bg-[#2C2C2E] text-zinc-700 dark:text-zinc-200 hover:opacity-80 transition cursor-pointer">
                   ${isCompact ? 'Wiersze: kompaktowe' : 'Wiersze: komfortowe'}
@@ -7266,11 +7572,26 @@
 
                     // Przezroczystość na komórkach, nie na <tr>: rozwinięte menu ••• nie może dziedziczyć opacity
                     const fade = isDone ? 'opacity-50' : (isDropped ? 'opacity-40' : '');
+                    // Tryb edycji: klik zaznacza wiersz, dwuklik nic nie robi (formularz: „Edytuj” w •••)
+                    const isSelected = editMode && allTasksState.selectedTaskId === t.id;
+                    const rowAttrs = editMode
+                      ? `onmousedown="selectAllTasksRow('${t.id}', event)" onclick="selectAllTasksRow('${t.id}', event, true)"`
+                      : `ondblclick="openTaskModal('${t.id}')" title="Podwójne kliknięcie: edytuj zadanie"`;
+                    const rowBg = isSelected ? 'bg-black/[0.04] dark:bg-white/[0.06]' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]';
+                    // Komórki do edycji: tło najechania, kursor i zdarzenie startu edytora
+                    const isEditing = (field) => !!(ieOpen && ieOpen.taskId === t.id && ieOpen.field === field);
+                    const editable = (field) => editMode && canInlineEditCell(t, field) && !isEditing(field);
+                    const cellCls = (field, cursor) => editable(field) ? `hover:bg-black/[0.04] dark:hover:bg-white/[0.06] ${cursor}` : '';
+                    const cellAttrs = (field) => {
+                      if (editable(field)) return `onmousedown="startInlineEdit('${t.id}', '${field}', event)" title="Kliknij, aby zmienić"`;
+                      if (editMode && field === 'urgency' && t.isAsap && !isDone && !isDropped) return 'title="Zadanie ASAP jest zawsze pilne — wyłącz ASAP w kolumnie Akcje"';
+                      return '';
+                    };
                     return `
-                      <tr ondblclick="openTaskModal('${t.id}')" title="Podwójne kliknięcie: edytuj zadanie"
-                        class="hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition cursor-default select-none ${isDropped ? 'italic' : ''}">
-                        <td class="${fade} ${tdPad} max-w-[16rem] 2xl:max-w-md">
-                          <div class="flex items-center gap-2">
+                      <tr ${rowAttrs}
+                        class="${rowBg} transition cursor-default select-none ${isDropped ? 'italic' : ''}">
+                        <td ${cellAttrs('title')} class="${fade} ${tdPad} max-w-[16rem] 2xl:max-w-md ${cellCls('title', 'cursor-text')}">
+                          ${isEditing('title') ? renderInlineEditor(t) : `<div class="flex items-center gap-2">
                             <span class="font-medium text-[#1D1D1F] dark:text-white truncate ${isDone || isDropped ? 'line-through text-zinc-400 dark:text-zinc-500' : ''}">
                               ${escapeHtml(t.title)}
                             </span>
@@ -7282,7 +7603,7 @@
                             ${t.recurrence && t.recurrence !== 'NONE' ? `
                               <span class="text-[11px] text-zinc-400 shrink-0" title="Cykliczne">${icon('repeat')}</span>
                             ` : ''}
-                          </div>
+                          </div>`}
                           ${t.notesAndContext ? `
                             <div class="text-[11px] text-zinc-400 truncate max-w-sm mt-0.5">
                               ${escapeHtml(t.notesAndContext)}
@@ -7291,31 +7612,31 @@
                           ${t.goalId ? `<div class="mt-0.5 max-w-sm">${renderTaskGoalLink(t)}</div>` : ''}
                         </td>
 
-                        <td class="${fade} ${tdPad} whitespace-nowrap ${person.isPlaceholder ? 'text-zinc-400 italic' : 'text-zinc-700 dark:text-zinc-300'}">
-                          ${escapeHtml(person.canonicalName)}
+                        <td ${cellAttrs('person')} class="${fade} ${tdPad} whitespace-nowrap ${person.isPlaceholder ? 'text-zinc-400 italic' : 'text-zinc-700 dark:text-zinc-300'} ${cellCls('person', 'cursor-text')}">
+                          ${isEditing('person') ? renderInlineEditor(t) : escapeHtml(person.canonicalName)}
                         </td>
 
-                        <td class="${fade} ${tdPad} whitespace-nowrap">
-                          <span class="block max-w-[8rem] truncate ${category.isPlaceholder ? 'text-zinc-400 italic' : 'text-zinc-600 dark:text-zinc-300'}" title="${escapeHtml(category.name)}">${category.isPlaceholder ? '' : '#'}${escapeHtml(category.name)}</span>
+                        <td ${cellAttrs('category')} class="${fade} ${tdPad} whitespace-nowrap ${cellCls('category', 'cursor-pointer')}">
+                          ${isEditing('category') ? renderInlineEditor(t) : `<span class="block max-w-[8rem] truncate ${category.isPlaceholder ? 'text-zinc-400 italic' : 'text-zinc-600 dark:text-zinc-300'}" title="${escapeHtml(category.name)}">${category.isPlaceholder ? '' : '#'}${escapeHtml(category.name)}</span>`}
                         </td>
 
-                        <td class="${fade} ${tdPad} whitespace-nowrap">
-                          <span class="${eff.level === 'NOT_URGENT' ? '' : 'font-medium'}">${eff.level === 'NOT_URGENT' ? 'Niepilne' : 'Pilne'}</span>
+                        <td ${cellAttrs('urgency')} class="${fade} ${tdPad} whitespace-nowrap ${cellCls('urgency', 'cursor-pointer')}">
+                          ${isEditing('urgency') ? renderInlineEditor(t) : `<span class="${eff.level === 'NOT_URGENT' ? '' : 'font-medium'}">${eff.level === 'NOT_URGENT' ? 'Niepilne' : 'Pilne'}</span>`}
                         </td>
 
-                        <td class="${fade} ${tdPad} whitespace-nowrap text-zinc-600 dark:text-zinc-400">
-                          ${eff.isImportant ? '<span class="font-medium text-[#1D1D1F] dark:text-white">Ważne</span>' : 'Nieważne'}
+                        <td ${cellAttrs('importance')} class="${fade} ${tdPad} whitespace-nowrap text-zinc-600 dark:text-zinc-400 ${cellCls('importance', 'cursor-pointer')}">
+                          ${isEditing('importance') ? renderInlineEditor(t) : (eff.isImportant ? '<span class="font-medium text-[#1D1D1F] dark:text-white">Ważne</span>' : 'Nieważne')}
                         </td>
 
-                        <td class="${fade} ${tdPad} whitespace-nowrap">
-                          ${t.dueDate ? renderDeadlineBadge(t, "", { short: true }) : '<span class="text-[11px] text-zinc-400 italic">Bez terminu</span>'}
+                        <td ${cellAttrs('dueDate')} class="${fade} ${tdPad} whitespace-nowrap ${cellCls('dueDate', 'cursor-text')}">
+                          ${isEditing('dueDate') ? renderInlineEditor(t) : (t.dueDate ? renderDeadlineBadge(t, "", { short: true }) : '<span class="text-[11px] text-zinc-400 italic">Bez terminu</span>')}
                         </td>
 
-                        <td class="${fade} ${tdPad} text-right font-mono text-[11px] text-zinc-600 dark:text-zinc-300 whitespace-nowrap">
-                          ${t.estimatedMinutes ? t.estimatedMinutes + 'm' : '—'}
+                        <td ${cellAttrs('estimate')} class="${fade} ${tdPad} text-right font-mono text-[11px] text-zinc-600 dark:text-zinc-300 whitespace-nowrap ${cellCls('estimate', 'cursor-text')}">
+                          ${isEditing('estimate') ? renderInlineEditor(t) : (t.estimatedMinutes ? t.estimatedMinutes + 'm' : '—')}
                         </td>
 
-                        <td class="${fade} ${tdPad} whitespace-nowrap">
+                        <td ${editMode ? `data-status-cell onclick="event.stopPropagation(); openRowStatusMenu('${t.id}')"` : ''} class="${fade} ${tdPad} whitespace-nowrap ${editMode ? 'cursor-pointer hover:bg-black/[0.04] dark:hover:bg-white/[0.06]' : ''}">
                           ${isDone ? `
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
                               Ukończone
@@ -7326,11 +7647,16 @@
                             </span>
                           ` : isWaiting ? (() => {
                             const fu = getFollowUpInfo(t);
+                            const wPid = t.waitingForPersonId || (t.waitingFor && t.waitingFor.personId);
+                            const wPerson = wPid ? getPerson(wPid) : null;
+                            const wLine = waitingOnlyView
+                              ? [wPerson && !wPerson.isPlaceholder ? wPerson.canonicalName : '', getWaitingSinceLabel(t, getTodayISO())].filter(Boolean).join(' · ')
+                              : '';
                             return `
                             <span onmouseenter="showWaitingTip(event, '${t.id}')" onmouseleave="hideWaitingTip()"
                               class="inline-flex items-center max-w-full min-w-0 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 cursor-help">
                               <span class="shrink-0">Czekam na</span>${fu ? `<span class="shrink-0 mx-1">·</span><span class="font-mono truncate min-w-0 ${fu.overdue ? 'text-rose-500' : ''}">${formatDateShort(fu.date)}</span>` : ''}
-                            </span>`;
+                            </span>${wLine ? `<div class="text-[11px] text-zinc-400 truncate max-w-[12rem]">${escapeHtml(wLine)}</div>` : ''}`;
                           })() : `
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/[0.05] text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
                               ${t.status === 'IN_PROGRESS' ? 'W toku' : 'Do zrobienia'}
@@ -12969,6 +13295,20 @@
       const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
 
       if (e.key === 'Escape') {
+        // Tryb edycji listy: najpierw edytor komórki, potem zaznaczenie wiersza (tryb zostaje włączony)
+        if (allTasksState.inlineEdit) {
+          allTasksState.inlineEdit = null;
+          e.preventDefault();
+          renderApp();
+          return;
+        }
+        if (db.activeView === 'ALL_TASKS' && allTasksState.editMode && allTasksState.selectedTaskId
+            && !allTasksState.rowMenuTaskId && !allTasksState.openFilter && activeModalsStack.length === 0) {
+          allTasksState.selectedTaskId = null;
+          e.preventDefault();
+          renderApp();
+          return;
+        }
         // Najpierw zamykamy otwarte menu i listy; okno pod spodem zostaje
         let closedMenu = false;
         if (allTasksState.rowMenuTaskId) { allTasksState.rowMenuTaskId = null; closedMenu = true; }
@@ -13003,6 +13343,13 @@
           closeModal('confirmPomodoroSessionModal');
           closeModal('editTimeLogModal');
           closeModal('customTimerModal');
+        }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !isTyping
+          && !(document.activeElement && document.activeElement.isContentEditable)) {
+        // Lista w trybie edycji: Delete na zaznaczonym wierszu (usuń bez historii / porzuć z powodem), zawsze po potwierdzeniu
+        if (db.activeView === 'ALL_TASKS' && allTasksState.editMode && allTasksState.selectedTaskId && activeModalsStack.length === 0) {
+          e.preventDefault();
+          deleteOrDropTask(allTasksState.selectedTaskId);
         }
       } else if (!isTyping) {
         if (e.key === 'n' || e.key === 'N') {
