@@ -609,13 +609,11 @@ describe('FOKUS SOLO — KOMPLEKSOWY PAKIET TESTÓW LOGIKI I ARCHITEKTURY', () =
       assert.equal(formatted, '✓ Krok 1\n○ Krok 2');
     });
 
-    test('Modal dialog dla własnej estymacji czasu (customEstimateModal) z czystym polem', () => {
+    test('Własna estymacja czasu to pole w miejscu (tmEstCustomInput), bez osobnego okna', () => {
       const content = fs.readFileSync(htmlPath, 'utf-8');
-      assert.ok(content.includes('id="customEstimateModal"'), 'Brak modala customEstimateModal');
-      assert.ok(content.includes('id="customEstMinutesInput"'), 'Brak inputu customEstMinutesInput');
-      assert.ok(content.includes('function openCustomEstimateModal'), 'Brak funkcji openCustomEstimateModal');
+      assert.match(content, /<input id="tmEstCustomInput" type="number" min="1" max="240"/, 'Brak pola tmEstCustomInput (1–240)');
       assert.ok(content.includes('function applyCustomEstimateMinutes'), 'Brak funkcji applyCustomEstimateMinutes');
-      assert.ok(content.includes('function closeCustomEstimateModal'), 'Brak funkcji closeCustomEstimateModal');
+      assert.ok(!content.includes('id="customEstimateModal"'), 'Okno customEstimateModal powinno zniknąć');
     });
 
     test('Dwuklik na zadaniu w liście (także w widoku Czekam na) otwiera edycję zadania', () => {

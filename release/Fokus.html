@@ -344,8 +344,9 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
         <div>
           <label class="block text-[11px] text-zinc-400 font-medium mb-1.5">Estymacja czasu</label>
+          <div class="flex items-center gap-2">
           <select id="tmEstMinutesPreset" onchange="onEstMinutesPresetChange(this.value)"
-            class="w-full text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
+            class="flex-1 min-w-0 text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none">
             <option value="15">15 min</option>
             <option value="25" selected>25 min</option>
             <option value="30">30 min</option>
@@ -355,6 +356,13 @@
             <option value="120">120 min (2h)</option>
             <option value="CUSTOM">Inny czas (wpisz)...</option>
           </select>
+          <span id="tmEstCustomWrap" class="hidden items-center gap-1.5 shrink-0 text-[11px] text-zinc-400">
+            <input id="tmEstCustomInput" type="number" min="1" max="240" step="1" placeholder="np. 40" aria-label="Własna estymacja w minutach"
+              onkeydown="onEstCustomKeydown(event)" onblur="applyCustomEstimateMinutes()"
+              class="w-16 text-xs font-mono px-2.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
+            min
+          </span>
+          </div>
           <input id="tmEstMinutes" type="hidden" value="25" />
         </div>
 
@@ -507,6 +515,7 @@
 
       <div class="flex items-center justify-between pt-2">
         <div class="flex items-center gap-3">
+          <button type="button" id="tmCompleteBtn" onclick="completeTaskFromModal()" class="hidden px-4 py-2 rounded-full text-xs font-medium bg-[#F5F5F7] dark:bg-[#2C2C2E] text-zinc-700 dark:text-zinc-200 hover:opacity-80">✓ Ukończ zadanie</button>
           <button type="button" id="tmDeleteBtn" onclick="deleteTaskFromModal()" class="hidden text-xs text-rose-500 hover:underline">Usuń zadanie</button>
           <button type="button" id="tmDropBtn" onclick="dropTaskFromModal()" class="hidden text-xs text-amber-600 dark:text-amber-400 hover:underline">Porzuć zadanie</button>
         </div>
@@ -527,12 +536,12 @@
     <div class="bento-card max-w-md w-full space-y-5 fade-in">
       <div class="flex items-center justify-between">
         <span id="dupochronBadge" class="text-[11px] uppercase tracking-widest text-zinc-400 font-medium">Korekta terminu · Dupochron</span>
-        <button onclick="closeDupochronModal()" class="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">Zamknij</button>
+        <button type="button" id="dpCloseBtn" onclick="closeDupochronModal()" class="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">Zamknij</button>
       </div>
 
       <div>
         <div id="dupochronTaskTitle" class="text-sm font-semibold"></div>
-        <div id="dupochronSummaryLine" class="text-xs text-zinc-400 font-mono mt-1"></div>
+        <div id="dupochronSummaryLine" class="text-xs text-zinc-400 mt-1"></div>
       </div>
 
       <!-- Pola specyficzne dla trybu (Zmiana daty / pilności / ważności vs Waiting For) -->
@@ -615,6 +624,7 @@
       <div>
         <label class="block text-[11px] text-zinc-400 mb-1">Szczegóły / Komentarz do historii zadania</label>
         <input id="dpComment" type="text" placeholder="np. Polecenie zajęcia się najpierw pilnym raportem EUDR"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();confirmDupochronModal(false);}"
           class="w-full text-xs px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none" />
       </div>
 
@@ -777,6 +787,7 @@
       <div class="space-y-1.5">
         <label class="block text-[11px] text-zinc-400 font-medium">Nazwa spotkania / urlopu</label>
         <input id="cemTitle" type="text" placeholder="np. Status tygodniowy z dostawcą kartonów"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();saveCalendarEventModal();}"
           class="w-full text-sm font-medium px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition" />
       </div>
 
@@ -1064,28 +1075,6 @@
       <div class="flex items-center justify-end gap-2 pt-1">
         <button type="button" onclick="closeModal('customTimerModal')" class="px-3 py-1.5 rounded-full text-xs text-zinc-400">Anuluj</button>
         <button type="button" onclick="applyCustomTimerMinutes()" class="px-4 py-1.5 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]">Ustaw czas</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================================================= -->
-  <!-- MODAL 10: WŁASNA ESTYMACJA CZASU ZADANIA (DIALOG)                         -->
-  <!-- ========================================================================= -->
-  <div id="customEstimateModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/30 dark:bg-black/70 backdrop-blur-sm p-4">
-    <div class="bento-card max-w-xs w-full space-y-4 fade-in">
-      <div class="flex items-center justify-between">
-        <span class="text-xs uppercase tracking-widest text-zinc-400 font-medium">Własna estymacja zadania</span>
-        <button type="button" onclick="closeCustomEstimateModal()" class="text-xs text-zinc-400 hover:text-zinc-700">Zamknij</button>
-      </div>
-      <p class="text-xs text-zinc-500">Wpisz ile minut przewidujesz na realizację tego zadania:</p>
-      <div>
-        <input id="customEstMinutesInput" type="number" min="1" max="1440" step="1" value="" placeholder="np. 40"
-          onkeydown="if(event.key==='Enter'){event.preventDefault();applyCustomEstimateMinutes();}"
-          class="w-full text-2xl font-bold font-mono text-center px-4 py-3 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
-      </div>
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button type="button" onclick="closeCustomEstimateModal()" class="px-3 py-1.5 rounded-full text-xs text-zinc-400">Anuluj</button>
-        <button type="button" onclick="applyCustomEstimateMinutes()" class="px-4 py-1.5 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]">Ustaw czas</button>
       </div>
     </div>
   </div>
@@ -1626,7 +1615,9 @@
       mode: 'DEADLINE', // 'DEADLINE' | 'WAITING_FOR'
       taskId: null,
       selectedReasonCategory: 'HIGHER_PRIORITY_INJECTION',
-      pendingFormChanges: false
+      pendingFormChanges: false,
+      completeAfter: false,
+      prefill: null
     };
 
     // Filtr widoku Macierzy
@@ -8007,13 +7998,16 @@
               <div class="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/50 space-y-3">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input id="newPersonName" type="text" placeholder="Nazwa główna (np. Grzegorz)"
-                    class="text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none" />
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();addPersonFromDictionary();}"
+                    class="text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
                   <input id="newPersonRole" type="text" placeholder="Rola / Dział (np. Dyrektor)"
-                    class="text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none" />
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();addPersonFromDictionary();}"
+                    class="text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
                 </div>
                 <div class="flex gap-2">
                   <input id="newPersonAliases" type="text" placeholder="Aliasy po przecinku (np. grzesiek, gp, szef, prezes)"
-                    class="flex-1 text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none" />
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();addPersonFromDictionary();}"
+                    class="flex-1 text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
                   <button onclick="addPersonFromDictionary()"
                     class="px-4 py-2 rounded-xl text-xs font-medium bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]">
                     + Dodaj osobę
@@ -8039,11 +8033,11 @@
                       </div>
                       <div class="flex-1 min-w-0 grid grid-cols-2 gap-2">
                         <input type="text" value="${escapeHtml(p.canonicalName)}"
-                          onchange="updatePersonName('${p.id}', this.value)"
-                          class="text-xs font-semibold px-2 py-1 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/5 focus:bg-white dark:focus:bg-[#2C2C2E] focus:outline-none" />
+                          onchange="updatePersonName('${p.id}', this.value)" title="Kliknij, aby edytować"
+                          class="text-xs font-semibold px-2 py-1 bg-transparent rounded-lg hover:bg-[#F5F5F7] focus:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] dark:focus:bg-[#2C2C2E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
                         <input type="text" value="${escapeHtml(p.roleOrDept || '')}" placeholder="Rola / Dział"
-                          onchange="updatePersonRole('${p.id}', this.value)"
-                          class="text-xs text-zinc-400 px-2 py-1 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/5 focus:bg-white dark:focus:bg-[#2C2C2E] focus:outline-none" />
+                          onchange="updatePersonRole('${p.id}', this.value)" title="Kliknij, aby edytować"
+                          class="text-xs text-zinc-400 px-2 py-1 bg-transparent rounded-lg hover:bg-[#F5F5F7] focus:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] dark:focus:bg-[#2C2C2E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
                       </div>
                       <div class="flex items-center gap-3 shrink-0">
                         <button onclick="archivePerson('${p.id}')" class="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 shrink-0">Archiwizuj</button>
@@ -8054,8 +8048,8 @@
                     <div class="flex items-center gap-2 pl-14">
                       <span class="text-[11px] text-zinc-400 shrink-0">Aliasy:</span>
                       <input type="text" value="${escapeHtml((p.aliases || []).join(', '))}"
-                        onchange="updatePersonAliases('${p.id}', this.value)"
-                        class="w-full text-xs font-mono px-2.5 py-1 rounded-lg bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 focus:outline-none" />
+                        onchange="updatePersonAliases('${p.id}', this.value)" title="Kliknij, aby edytować"
+                        class="w-full text-xs font-mono px-2.5 py-1 bg-[#F5F5F7] dark:bg-[#2C2C2E]/60 rounded-lg hover:bg-[#F5F5F7] focus:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] dark:focus:bg-[#2C2C2E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
                     </div>
                   </div>
                 `).join('')}
@@ -8094,7 +8088,8 @@
               <div class="p-4 rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/50 flex gap-2">
                 <input id="newCatColor" type="color" value="#3B82F6" class="w-9 h-9 rounded-xl bg-transparent cursor-pointer border-0" />
                 <input id="newCatName" type="text" placeholder="Nazwa kategorii (np. Logistyka / Cło)"
-                  class="flex-1 text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none" />
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();addCategoryFromDictionary();}"
+                  class="flex-1 text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20" />
                 <button onclick="addCategoryFromDictionary()"
                   class="px-4 py-2 rounded-xl text-xs font-medium bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F]">
                   + Dodaj
@@ -8120,10 +8115,12 @@
                         onchange="updateCategoryColor('${c.id}', this.value)"
                         class="w-6 h-6 rounded-full bg-transparent cursor-pointer border-0 shrink-0" />
                       <input type="text" value="${escapeHtml(c.name)}"
-                        onchange="updateCategoryName('${c.id}', this.value)"
-                        class="text-xs font-medium px-2 py-1 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/5 focus:bg-white dark:focus:bg-[#2C2C2E] focus:outline-none flex-1" />
+                        onchange="updateCategoryName('${c.id}', this.value)" title="Kliknij, aby edytować"
+                        class="text-xs font-medium px-2 py-1 bg-transparent rounded-lg hover:bg-[#F5F5F7] focus:bg-[#F5F5F7] dark:hover:bg-[#2C2C2E] dark:focus:bg-[#2C2C2E] focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 flex-1" />
                     </div>
-                    <button onclick="deleteCategory('${c.id}')" class="text-xs text-zinc-300 hover:text-rose-500">Usuń</button>
+                    ${db.tasks.some(t => t.categoryId === c.id)
+                      ? `<button disabled title="Kategoria ma przypisane zadania — nie można jej usunąć" class="text-xs text-zinc-300 opacity-40 cursor-not-allowed">Usuń</button>`
+                      : `<button onclick="deleteCategory('${c.id}')" class="text-xs text-zinc-300 hover:text-rose-500">Usuń</button>`}
                   </div>
                 `).join('')}
               </div>
@@ -10415,11 +10412,10 @@
         renderApp();
         return;
       }
-      openDupochronModal(taskId, 'DEADLINE', { isAsap: !t.isAsap });
-      dupochronContext.pendingFormChanges = false; // „Zamknij” = anuluj (to nie są zmiany z formularza)
+      openDupochronModal(taskId, 'DEADLINE', { isAsap: !t.isAsap }); // „Zamknij” = anuluj (to nie są zmiany z formularza)
     }
 
-    function openDupochronModal(taskId, mode = 'DEADLINE', prefill = null) {
+    function openDupochronModal(taskId, mode = 'DEADLINE', prefill = null, fromForm = false) {
       if (!requireDb()) return;
       const t = db.tasks.find(x => x.id === taskId);
       if (!t) return;
@@ -10427,7 +10423,10 @@
       dupochronContext.mode = mode;
       dupochronContext.pendingFormChanges = false;
       dupochronContext.completeAfter = false;
+      dupochronContext.prefill = null;
       resetPersonDropdown('dp');
+      const closeBtn = document.getElementById('dpCloseBtn');
+      if (closeBtn) closeBtn.textContent = 'Zamknij';
 
       document.getElementById('dupochronTaskTitle').textContent = t.title;
       const dateSection = document.getElementById('dupochronDateSection');
@@ -10440,7 +10439,11 @@
 
       if (mode === 'WAITING_FOR') {
         document.getElementById('dupochronBadge').textContent = 'Wstrzymanie zadania · Czekam na kogoś';
-        document.getElementById('dupochronSummaryLine').textContent = 'Zadanie zwolni slot w „Mój Dzień” i przejdzie do sekcji Oczekujące.';
+        const summaryEl = document.getElementById('dupochronSummaryLine');
+        summaryEl.classList.remove('hidden');
+        summaryEl.textContent = (t.inMyDay || t.isMyDay)
+          ? 'Zadanie zostaje w „Mój Dzień” i pojawi się w widoku „Czekam na”.'
+          : 'Zadanie pojawi się w widoku „Czekam na” w „Wszystkich zadaniach”.';
         document.getElementById('dpPersonLabel').innerHTML = 'Kto blokuje zadanie? <span class="opacity-70">(wyszukaj po aliasie, np. ola, tomek)</span>';
         dateSection.classList.add('hidden');
         skipBtn.classList.add('hidden');
@@ -10449,12 +10452,20 @@
         selectDpReason('WAITING_FOR_DATA', 'Oczekiwanie na dane wsadowe / decyzję');
       } else {
         document.getElementById('dupochronBadge').textContent = 'Korekta terminu lub pilności · Dupochron';
-        document.getElementById('dupochronSummaryLine').textContent = `Obecny termin: ${t.dueDate || 'Brak'} · Pierwotny (nienadpisywalny): ${t.originalDueDate || t.dueDate || 'Brak'}`;
+        const summaryEl = document.getElementById('dupochronSummaryLine');
+        summaryEl.classList.remove('hidden');
+        summaryEl.innerHTML = `Obecny termin: <span class="font-mono">${escapeHtml(t.dueDate || 'brak')}</span> · Pierwotny (nienadpisywalny): <span class="font-mono">${escapeHtml(t.originalDueDate || t.dueDate || 'brak')}</span>`;
         document.getElementById('dpPersonLabel').innerHTML = 'Na czyją prośbę zmiana? <span class="opacity-70">(wpisz alias, np. gp, szef)</span>';
         const pf = prefill || {};
-        dupochronContext.pendingFormChanges = !!prefill;
+        dupochronContext.pendingFormChanges = !!prefill && fromForm;
+        dupochronContext.prefill = prefill ? { ...prefill } : null;
+        if (dupochronContext.pendingFormChanges && closeBtn) closeBtn.textContent = 'Wróć do edycji';
+        let onlyAsap = false;
         if (prefill) {
-          const onlyAsap = Object.keys(prefill).length === 1 && 'isAsap' in prefill;
+          const sameDue = ('dueDate' in pf ? (pf.dueDate || null) : (t.dueDate || null)) === (t.dueDate || null);
+          const sameUrg = normalizeUrgencyTag(pf.urgencyTag || t.urgencyTag) === normalizeUrgencyTag(t.urgencyTag);
+          const sameImp = normalizeImportance(pf.importance || t.importance) === normalizeImportance(t.importance);
+          onlyAsap = 'isAsap' in pf && !!pf.isAsap !== !!t.isAsap && sameDue && sameUrg && sameImp;
           document.getElementById('dupochronBadge').textContent = onlyAsap
             ? (prefill.isAsap ? 'Oznaczenie ASAP · Dupochron' : 'Zdjęcie oznaczenia ASAP · Dupochron')
             : 'Zmiana z formularza · Dupochron';
@@ -10465,7 +10476,9 @@
         document.getElementById('dpNewUrgency').value = normalizeUrgencyTag(pf.urgencyTag || t.urgencyTag);
         document.getElementById('dpNewImportance').value = normalizeImportance(pf.importance || t.importance);
         setFormAsap(document, 'dp', 'isAsap' in pf ? !!pf.isAsap : !!t.isAsap);
-        dateSection.classList.remove('hidden');
+        // Samo ASAP: osoba, powód i komentarz; termin, pilność i ważność zostają bez zmian
+        dateSection.classList.toggle('hidden', onlyAsap);
+        document.getElementById('dupochronSummaryLine').classList.toggle('hidden', onlyAsap);
         skipBtn.classList.remove('hidden');
         document.getElementById('dpFollowUpSection').classList.add('hidden');
         selectDpReason('HIGHER_PRIORITY_INJECTION', '');
@@ -10490,13 +10503,28 @@
     }
 
     function closeDupochronModal() {
-      // Zmiany wpisane w formularzu edycji nie mogą przepaść po zamknięciu okna:
-      // zamknięcie = zapis bez podania powodu.
-      if (dupochronContext.pendingFormChanges && isDbWritable()) {
-        confirmDupochronModal(true);
+      // Okno otwarte po zapisie formularza: „Wróć do edycji” niczego nie zapisuje.
+      // Zapis bez powodu następuje wyłącznie przez „Pomiń powód”.
+      if (dupochronContext.pendingFormChanges) {
+        returnToTaskEditFromDupochron();
         return;
       }
+      dupochronContext.completeAfter = false;
       closeModal('dupochronModal');
+    }
+
+    function returnToTaskEditFromDupochron() {
+      const taskId = dupochronContext.taskId;
+      const prefill = dupochronContext.prefill || {};
+      dupochronContext.pendingFormChanges = false;
+      dupochronContext.completeAfter = false;
+      dupochronContext.prefill = null;
+      closeModal('dupochronModal');
+      openTaskModal(taskId);
+      if ('dueDate' in prefill) document.getElementById('tmDueDate').value = prefill.dueDate || '';
+      if (prefill.urgencyTag) document.getElementById('tmUrgencyTag').value = normalizeUrgencyTag(prefill.urgencyTag);
+      if (prefill.importance) document.getElementById('tmImportance').value = normalizeImportance(prefill.importance);
+      if ('isAsap' in prefill) setFormAsap(document, 'tm', !!prefill.isAsap);
     }
 
     function confirmDupochronModal(skipReason) {
@@ -10546,14 +10574,24 @@
         if (changed === 0) {
           closeModal('dupochronModal');
           renderApp();
+          finishCompleteAfterDupochron(t.id);
           return;
         }
         showToast('Zapisano zmianę w historii zadania (Dupochron)');
       }
 
+      dupochronContext.pendingFormChanges = false;
       closeDupochronModal();
       saveDatabase();
       renderApp();
+      finishCompleteAfterDupochron(t.id);
+    }
+
+    // „Ukończ zadanie” z formularza: ukończenie po zapisie w oknie Dupochronu
+    function finishCompleteAfterDupochron(taskId) {
+      const doComplete = dupochronContext.completeAfter;
+      dupochronContext.completeAfter = false;
+      if (doComplete) completeTask(taskId);
     }
 
     // =========================================================================
@@ -10561,31 +10599,41 @@
     // =========================================================================
     let previousEstPresetValue = '25';
 
-    function openCustomEstimateModal() {
-      const inp = document.getElementById('customEstMinutesInput');
-      if (inp) {
-        inp.value = '';
-        inp.placeholder = 'np. 40';
-      }
-      openModal('customEstimateModal');
-      setTimeout(() => { if (inp) inp.focus(); }, 50);
+    function hideCustomEstimateInput() {
+      const wrap = document.getElementById('tmEstCustomWrap');
+      if (wrap) { wrap.classList.add('hidden'); wrap.classList.remove('flex'); }
     }
 
-    function closeCustomEstimateModal() {
-      closeModal('customEstimateModal');
+    function cancelCustomEstimate() {
+      const inp = document.getElementById('tmEstCustomInput');
+      if (inp) inp.value = '';
+      hideCustomEstimateInput();
       const presetSelect = document.getElementById('tmEstMinutesPreset');
-      if (presetSelect) {
-        presetSelect.value = previousEstPresetValue || '25';
+      if (presetSelect) presetSelect.value = previousEstPresetValue || '25';
+    }
+
+    function onEstCustomKeydown(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        applyCustomEstimateMinutes();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelCustomEstimate();
       }
     }
 
     function applyCustomEstimateMinutes() {
-      const inp = document.getElementById('customEstMinutesInput');
-      const val = inp ? parseInt(inp.value, 10) : NaN;
+      const wrap = document.getElementById('tmEstCustomWrap');
+      if (!wrap || wrap.classList.contains('hidden')) return;
+      const inp = document.getElementById('tmEstCustomInput');
+      let val = inp ? parseInt(inp.value, 10) : NaN;
       if (!val || isNaN(val) || val <= 0) {
-        showToast('Wpisz poprawną liczbę minut');
+        cancelCustomEstimate();
         return;
       }
+      if (val > 240) val = 240;
       const hiddenInput = document.getElementById('tmEstMinutes');
       if (hiddenInput) hiddenInput.value = val;
 
@@ -10613,13 +10661,18 @@
         }
         previousEstPresetValue = valStr;
       }
-      closeModal('customEstimateModal');
+      if (inp) inp.value = '';
+      hideCustomEstimateInput();
     }
 
     function onEstMinutesPresetChange(val) {
       if (val === 'CUSTOM') {
-        openCustomEstimateModal();
+        const wrap = document.getElementById('tmEstCustomWrap');
+        const inp = document.getElementById('tmEstCustomInput');
+        if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+        if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 0); }
       } else {
+        hideCustomEstimateInput();
         previousEstPresetValue = val;
         const hiddenInput = document.getElementById('tmEstMinutes');
         if (hiddenInput) hiddenInput.value = parseInt(val, 10) || 25;
@@ -10728,8 +10781,10 @@
 
       resetPersonDropdown('tm');
       resetPersonDropdown('tmWaiting');
+      hideCustomEstimateInput();
       const delBtn = document.getElementById('tmDeleteBtn');
       const dropBtn = document.getElementById('tmDropBtn');
+      const completeBtn = document.getElementById('tmCompleteBtn');
       const goalSelect = document.getElementById('tmGoalId');
 
       if (taskId) {
@@ -10824,6 +10879,7 @@
         // Zadanie z historią (sesje, zmiany) można tylko porzucić — Dupochron nie może zniknąć
         delBtn.classList.toggle('hidden', taskHasHistory(t));
         if (dropBtn) dropBtn.classList.toggle('hidden', t.status === 'DROPPED');
+        if (completeBtn) completeBtn.classList.toggle('hidden', !['TODO', 'IN_PROGRESS', 'WAITING_FOR'].includes(t.status));
       } else {
         document.getElementById('taskModalHeader').textContent = 'Nowe zadanie';
         goalSelect.innerHTML = renderGoalOptionsHtml(null);
@@ -10871,6 +10927,7 @@
         document.getElementById('tmNotes').value = '';
         delBtn.classList.add('hidden');
         if (dropBtn) dropBtn.classList.add('hidden');
+        if (completeBtn) completeBtn.classList.add('hidden');
       }
 
       openModal('taskModal');
@@ -10895,8 +10952,13 @@
 
     let pendingDupochronPrefill = null;
 
-    function saveTaskFromModal() {
+    function completeTaskFromModal() {
+      saveTaskFromModal({ complete: true });
+    }
+
+    function saveTaskFromModal(opts) {
       if (!requireDb()) return;
+      const completeAfterSave = !!(opts && opts.complete);
       const id = document.getElementById('tmTaskId').value;
       const title = document.getElementById('tmTitle').value.trim();
       if (!title) {
@@ -11031,7 +11093,10 @@
       if (pendingDupochronPrefill) {
         const { taskId: pTaskId, prefill } = pendingDupochronPrefill;
         pendingDupochronPrefill = null;
-        openDupochronModal(pTaskId, 'DEADLINE', prefill);
+        openDupochronModal(pTaskId, 'DEADLINE', prefill, true);
+        dupochronContext.completeAfter = completeAfterSave;
+      } else if (completeAfterSave) {
+        completeTask(id);
       }
     }
 
@@ -12825,13 +12890,23 @@
       const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
 
       if (e.key === 'Escape') {
-        closePomodoroMenu();
-        closeSettingsMenu();
+        // Najpierw zamykamy otwarte menu i listy; okno pod spodem zostaje
+        let closedMenu = false;
+        if (allTasksState.rowMenuTaskId) { allTasksState.rowMenuTaskId = null; closedMenu = true; }
+        if (allTasksState.openFilter) { allTasksState.openFilter = null; closedMenu = true; }
+        const pomMenu = document.getElementById('pomodoroDropdownMenu');
+        if (pomMenu && !pomMenu.classList.contains('hidden')) { closePomodoroMenu(); closedMenu = true; }
+        const setMenu = document.getElementById('settingsMenuDropdown');
+        if (setMenu && !setMenu.classList.contains('hidden')) { closeSettingsMenu(); closedMenu = true; }
+        if (calendarMiniPickerOpen) { calendarMiniPickerOpen = false; closedMenu = true; }
+        if (closedMenu) {
+          e.preventDefault();
+          renderApp();
+          return;
+        }
         if (activeModalsStack.length > 0) {
           const topModalId = activeModalsStack[activeModalsStack.length - 1];
-          if (topModalId === 'customEstimateModal') {
-            closeCustomEstimateModal();
-          } else if (topModalId === 'dupochronModal') {
+          if (topModalId === 'dupochronModal') {
             closeDupochronModal();
           } else if (topModalId === 'dayPlanModal') {
             skipDayPlan();
@@ -12849,7 +12924,6 @@
           closeModal('confirmPomodoroSessionModal');
           closeModal('editTimeLogModal');
           closeModal('customTimerModal');
-          closeCustomEstimateModal();
         }
       } else if (!isTyping) {
         if (e.key === 'n' || e.key === 'N') {
