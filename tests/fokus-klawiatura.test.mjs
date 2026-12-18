@@ -62,3 +62,12 @@ test('Są „Wróć do edycji” i „Ukończ zadanie” w formularzu', () => {
 test('Zamknięcie okna Dupochronu niczego nie zapisuje', () => {
   assert.ok(!extractFn('closeDupochronModal').includes('confirmDupochronModal'));
 });
+
+test('confirmDupochronModal zachowuje completeAfter przed zamknięciem okna', () => {
+  const body = extractFn('confirmDupochronModal');
+  const keep = body.indexOf('const completeAfter = dupochronContext.completeAfter');
+  const close = body.indexOf('closeDupochronModal();');
+  const restore = body.indexOf('dupochronContext.completeAfter = completeAfter');
+  assert.ok(keep >= 0 && close > keep && restore > close,
+    'completeAfter musi być zapamiętane przed closeDupochronModal() i przywrócone po nim');
+});

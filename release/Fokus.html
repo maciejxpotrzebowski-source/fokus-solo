@@ -6336,7 +6336,7 @@
           </div>
 
           <!-- Przewijane wnętrze kroków / notatek / historii -->
-          <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-1">
+          <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-2">
             ${db.card1Tab === 'STEPS' ? renderCard01StepsAndNotes(t, progressPct) : renderCard01AuditHistory(t)}
           </div>
         </div>
@@ -10589,7 +10589,9 @@
       }
 
       dupochronContext.pendingFormChanges = false;
+      const completeAfter = dupochronContext.completeAfter;
       closeDupochronModal();
+      dupochronContext.completeAfter = completeAfter;
       saveDatabase();
       renderApp();
       finishCompleteAfterDupochron(t.id);
