@@ -7,6 +7,15 @@
 
 ---
 
+## 0p. Aktualizacja (grudzień 2026): tryb edycji listy
+
+Bez zmian w pliku bazy `fokus-db.json`; wystarczy podmienić `Fokus.html`.
+
+- Lista „Wszystkie zadania” ma przycisk „Edytuj w tabeli”. Po jego włączeniu jedno kliknięcie w komórkę (tytuł, osoba, kategoria, pilność, ważność, termin, czas) pozwala ją zmienić: `Enter` zapisuje, `Esc` anuluje, `Tab` przechodzi do następnej komórki. Termin nadal przechodzi przez okno Dupochronu, a zmiany pilności i ważności zapisują się w historii. ASAP i Mój Dzień zmieniasz przełącznikami w kolumnie „Akcje”. Tryb nie zapamiętuje się po przeładowaniu.
+- `Delete` na zaznaczonym wierszu (w trybie edycji): zadanie bez historii usuwasz po potwierdzeniu, zadanie z historią porzucasz z powodem. Ukończonych i porzuconych zadań nie usuwa się.
+- Kafelek 01: kroki przemianujesz dwuklikiem i przestawisz strzałkami ↑↓; krok z fokusem (Tab) usuwa klawisz `Delete`, a usunięcie ma „Cofnij”. Historia zmian jest zwarta i ma przełącznik „Tylko ważne zmiany”.
+- Widok „Czekam na” pokazuje w kolumnie Status, na kogo czekasz i od ilu dni roboczych.
+
 ## 0o. Aktualizacja (grudzień 2026): klawiatura i poprawki
 
 Bez zmian w pliku bazy `fokus-db.json`; wystarczy podmienić `Fokus.html`.
