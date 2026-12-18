@@ -7055,6 +7055,70 @@
       return dir === 'asc' ? c : -c;
     }
 
+    // =========================================================================
+    // TRYB EDYCJI LISTY, KROKI, HISTORIA — czyste funkcje
+    // =========================================================================
+    const INLINE_EDIT_FIELDS = ['title', 'person', 'category', 'urgency', 'importance', 'dueDate', 'estimate'];
+
+    // Następne (dir = 1) albo poprzednie (dir = -1) pole edycji w komórkach; poza zakresem albo nieznane pole = null
+    function getNextInlineEditField(field, dir) {
+      const i = INLINE_EDIT_FIELDS.indexOf(field);
+      if (i === -1) return null;
+      const n = i + (dir < 0 ? -1 : 1);
+      return n >= 0 && n < INLINE_EDIT_FIELDS.length ? INLINE_EDIT_FIELDS[n] : null;
+    }
+
+    // Czy komórkę da się edytować w tabeli (ukończone i porzucone nie; pilność ASAP nie, bo ASAP jest zawsze pilne)
+    function canInlineEditCell(task, field) {
+      if (!task || task.status === 'DONE' || task.status === 'DROPPED') return false;
+      if (!INLINE_EDIT_FIELDS.includes(field)) return false;
+      if (field === 'urgency' && task.isAsap) return false;
+      return true;
+    }
+
+    // Estymacja z pola tabeli: liczba całkowita 1–240; puste albo nieliczba = null
+    function clampEstimateMinutes(value) {
+      if (value === null || value === undefined || String(value).trim() === '') return null;
+      const n = Math.round(Number(value));
+      if (!Number.isFinite(n)) return null;
+      return Math.min(240, Math.max(1, n));
+    }
+
+    // Nowa tablica, w której kroki id i targetId zamieniły się miejscami (wejście bez zmian)
+    function moveMilestoneInList(milestones, id, targetId) {
+      const copy = (milestones || []).slice();
+      const a = copy.findIndex(m => m.id === id);
+      const b = copy.findIndex(m => m.id === targetId);
+      if (a === -1 || b === -1 || a === b) return copy;
+      const tmp = copy[a];
+      copy[a] = copy[b];
+      copy[b] = tmp;
+      return copy;
+    }
+
+    // Wpis Dupochronu: z osobą zlecającą albo zmiana terminu / włączenie ASAP
+    function isDupochronAuditEntry(log) {
+      if (!log) return false;
+      return !!log.initiatedByPersonId || log.changeType === 'DUE_DATE_CHANGED' || log.changeType === 'ASAP_SET';
+    }
+
+    // „Tylko ważne zmiany” ukrywa wyłącznie odhaczanie kroków
+    function isImportantAuditEntry(log) {
+      return !!log && log.changeType !== 'MILESTONE_DONE';
+    }
+
+    // „od N dni rob.” — jak długo czekasz na odpowiedź (dni robocze od początku „Czekam na”)
+    function getWaitingSinceLabel(task, todayISO, freeDaysSet = null) {
+      if (!task || task.status !== 'WAITING_FOR') return '';
+      const since = (task.waitingFor && task.waitingFor.sinceISO) || task.waitingSince;
+      if (!since) return '';
+      const sinceDay = toLocalDateISO(since);
+      const n = -countBusinessDays(todayISO, sinceDay, freeDaysSet);
+      if (!(n > 0)) return 'od dziś';
+      if (n === 1) return 'od 1 dnia rob.';
+      return `od ${n} dni rob.`;
+    }
+
     function renderAllTasksBento() {
       let list = filterAllTasks(db.tasks, allTasksState);
 

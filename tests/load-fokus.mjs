@@ -21,9 +21,10 @@ const FUNCTIONS = [
   'timeToMinutes', 'minutesToTime', 'parseIcsDateTime', 'parseIcsDuration', 'mapIcsRrule', 'parseIcsEvents',
   'computeEstimateAccuracy', 'getAllTaskViews', 'getDefaultTaskView', 'suggestBreakMinutes', 'canAddToMyDay', 'getAlpenLevel', 'computeDayBudget', 'needsDupochronPrompt', 'getAttributeChangesForQuadrant', 'dropRemovesAsap', 'computeSessionMinutes', 'findPeopleMatches', 'movePersonHighlight', 'getPersonReferences', 'findArchivedPersonMatch', 'findExactPersonMatches', 'getFollowUpInfo', 'getDueFollowUps', 'getDayPlanSuggestions', 'getNextWorkdayISO', 'isDayClosedFor', 'dayPlanAutoOpenAllowed', 'shouldShowDayCloseButton', 'getDayCloseTargetLabel', 'computeDaySummary', 'groupDayPlanSuggestions', 'getStatusLabel', 'compareByFollowUpDate', 'pushStatusAudit', 'releaseRecurrenceClone', 'completeTaskData', 'backfillSeriesIds', 'computeSeriesReport', 'pluralPl', 'createExtraCycle', 'reopenDoneTaskData', 'undoCompleteTaskData', 'icon',
   'formatClock', 'getTimerDisplay', 'getSessionMeetings', 'mergeTimeRanges', 'intersectTimeRanges', 'subtractTimeRanges', 'computeSessionDeductions',
-  'getQuarterKey', 'formatQuarterLabel', 'getGoal', 'getGoalPickerOptions', 'setTaskGoal', 'getGoalReferences', 'computeGoalReport', 'shiftQuarterKey', 'getGoalQuarterChoices'
+  'getQuarterKey', 'formatQuarterLabel', 'getGoal', 'getGoalPickerOptions', 'setTaskGoal', 'getGoalReferences', 'computeGoalReport', 'shiftQuarterKey', 'getGoalQuarterChoices',
+  'getNextInlineEditField', 'canInlineEditCell', 'clampEstimateMinutes', 'moveMilestoneInList', 'isDupochronAuditEntry', 'isImportantAuditEntry', 'getWaitingSinceLabel'
 ];
-const CONSTS = ['MY_DAY_LIMIT', 'ICON_PATHS', 'CEM_TIME_OPTIONS', 'ALL_TASKS_EMPTY_FILTERS', 'DEFAULT_TASK_VIEW_ID', 'BUILTIN_TASK_VIEWS', 'URGENCY_LABEL', 'LEGACY_URGENCY_MAP', 'LEGACY_IMPORTANCE_MAP', 'PL_MONTHS', 'PL_MONTHS_SHORT', 'PL_WEEKDAYS', 'DEFAULT_DB', 'GOAL_STATUS_LABEL'];
+const CONSTS = ['MY_DAY_LIMIT', 'ICON_PATHS', 'CEM_TIME_OPTIONS', 'ALL_TASKS_EMPTY_FILTERS', 'DEFAULT_TASK_VIEW_ID', 'BUILTIN_TASK_VIEWS', 'URGENCY_LABEL', 'LEGACY_URGENCY_MAP', 'LEGACY_IMPORTANCE_MAP', 'PL_MONTHS', 'PL_MONTHS_SHORT', 'PL_WEEKDAYS', 'DEFAULT_DB', 'GOAL_STATUS_LABEL', 'INLINE_EDIT_FIELDS'];
 
 function matchBlock(src, openIdx) {
   // openIdx wskazuje na '{' — zwraca indeks pasującego '}'
